@@ -10,7 +10,7 @@
         *ngFor="let collection of collections"
         type="button"
         class="tab-btn"
-        [class.is-active]="collection.path === activeCollectionPath && !isWishlist"
+        [class.is-active]="collection.path === activeCollectionPath && !isWishlist && !isPlatted"
         [attr.aria-selected]="collection.path === activeCollectionPath && !isWishlist"
         (click)="switchCollection(collection.path)"
       >
@@ -35,6 +35,10 @@
       <button *ngIf="!isReadOnly" class="nav-chip" [class.is-active]="isWishlist" (click)="toggleWishlist()">
         <i class="pi" [ngClass]="isWishlist ? 'pi-list' : 'pi-heart'"></i>
         <span>{{ isWishlist ? 'Collection' : 'Wishlist' }}</span>
+      </button>
+      <button *ngIf="!isReadOnly && isGameCollection" class="nav-chip" [class.is-active]="isPlatted" (click)="togglePlatted()">
+        <i class="pi" [ngClass]="isPlatted ? 'pi-list' : 'pi-trophy'"></i>
+        <span>{{ isPlatted ? 'Collection' : 'Platted' }}</span>
       </button>
       <button *ngIf="!isReadOnly" class="nav-chip" (click)="goToFriends()">
         <i class="pi pi-users"></i>
@@ -72,7 +76,7 @@
       <span class="page-icon pi {{ collectionIcon }}"></span>
       <div class="page-title-group">
         <h1 class="page-title">{{ isReadOnly ? friendDisplayName + "'s " + collectionTitle : collectionTitle }}</h1>
-        <span class="page-count">{{ totalCount }} {{ itemLabel }}s<span *ngIf="isReadOnly"> &middot; read only</span></span>
+        <span class="page-count">{{ viewTotal }} {{ itemLabel }}s<span *ngIf="isReadOnly"> &middot; read only</span></span>
       </div>
     </div>
   </header>
@@ -351,7 +355,7 @@
   </div>
 
   <div class="result-count" *ngIf="searchQuery">
-    {{ filtered.length }} of {{ totalCount }} {{ itemLabel }}s
+    {{ filtered.length }} of {{ viewTotal }} {{ itemLabel }}s
   </div>
 
   <div class="error-banner" *ngIf="loadError">{{ loadError }}</div>
@@ -367,6 +371,11 @@
       <div class="empty-state" *ngIf="movies().length === 0">
         <i class="pi pi-inbox"></i>
         <span>No {{ itemLabel }}s yet{{ isReadOnly ? '' : ' — add your first one' }}</span>
+      </div>
+
+      <div class="empty-state" *ngIf="isPlatted && filtered.length === 0 && !searchQuery && movies().length > 0">
+        <i class="pi pi-trophy"></i>
+        <span>No platted games yet</span>
       </div>
 
       <ng-container *ngIf="movies().length > 0">

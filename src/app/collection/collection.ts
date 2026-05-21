@@ -39,6 +39,7 @@ export class CollectionComponent implements OnInit {
   public collectionIcon = '';
   public itemLabel = 'item';
   public isWishlist = false;
+  public isPlatted = false;
 
   public searchQuery = '';
   public sortField: SortField = 'id';
@@ -121,9 +122,10 @@ export class CollectionComponent implements OnInit {
     const params = this.route.snapshot.params;
     this.isReadOnly = !!data['readOnly'];
     this.isWishlist = !!data['isWishlist'];
+    this.isPlatted = !!data['isPlatted'];
     this.friendUsername = params['username'] ?? '';
     this.activeCollectionPath = data['collectionType'] ?? params['collectionType'] ?? this.route.snapshot.routeConfig?.path?.split('/').pop() ?? 'bluray';
-    this.applyDefinition(getCollectionDefinition(this.activeCollectionPath), this.isWishlist);
+    this.applyDefinition(getCollectionDefinition(this.activeCollectionPath), this.isWishlist, this.isPlatted);
     this.setVisibleCollections([this.activeCollectionPath]);
     void this.initialize();
   }
@@ -194,6 +196,7 @@ export class CollectionComponent implements OnInit {
 
   public get filtered(): Movie[] {
     let list = this.movies().filter(m => !this.hiddenIds.has(m.id));
+    if (this.isPlatted) list = list.filter(m => m.platinumed);
     const q = this.searchQuery.trim().toLowerCase();
     if (q) {
       list = list.filter(m =>
@@ -224,6 +227,9 @@ export class CollectionComponent implements OnInit {
   }
 
   public get totalCount() { return this.movies().length; }
+  public get viewTotal() {
+    return this.isPlatted ? this.movies().filter(m => m.platinumed).length : this.totalCount;
+  }
   public get hiddenCount() { return this.hiddenIds.size; }
 
   public hideMovie(id: number) {
@@ -255,6 +261,15 @@ export class CollectionComponent implements OnInit {
     }
   }
 
+  // ── Platted ───────────────────────────────────────────────
+  public togglePlatted() {
+    if (this.isPlatted) {
+      void this.router.navigate(['/games']);
+    } else {
+      void this.router.navigate(['/games-platted']);
+    }
+  }
+
   // ── Navigation ────────────────────────────────────────────
   public goToFriends() {
     void this.router.navigate(['/friends']);
@@ -274,8 +289,8 @@ export class CollectionComponent implements OnInit {
 
   public switchCollection(path: string) {
     if (!path) return;
-    // Allow re-clicking the active base tab to exit wishlist mode
-    if (path === this.activeCollectionPath && !this.isWishlist) return;
+    // Allow re-clicking the active base tab to exit wishlist/platted mode
+    if (path === this.activeCollectionPath && !this.isWishlist && !this.isPlatted) return;
     if (this.isReadOnly && this.friendUsername) {
       void this.router.navigate(['/friends', this.friendUsername, path]);
     } else {
@@ -301,7 +316,7 @@ export class CollectionComponent implements OnInit {
       title: '',
       notes: '',
       tags: [],
-      platinumed: false,
+      platinumed: this.isPlatted,
       platform: '',
       format: '',
       authorSurname: '',
@@ -755,11 +770,21 @@ export class CollectionComponent implements OnInit {
       : this.collectionKey;
   }
 
-  private applyDefinition(definition: CollectionDefinition, isWishlist = false) {
+  private applyDefinition(definition: CollectionDefinition, isWishlist = false, isPlatted = false) {
     this.activeCollectionPath = definition.path;
-    this.collectionKey = isWishlist ? `${definition.type}-wishlist` : `${definition.type}-collection`;
-    this.collectionTitle = isWishlist ? `${definition.title} — Wishlist` : definition.title;
-    this.collectionIcon = isWishlist ? 'pi-heart' : definition.icon;
+    if (isWishlist) {
+      this.collectionKey = `${definition.type}-wishlist`;
+      this.collectionTitle = `${definition.title} — Wishlist`;
+      this.collectionIcon = 'pi-heart';
+    } else if (isPlatted) {
+      this.collectionKey = `${definition.type}-collection`;
+      this.collectionTitle = `${definition.title} — Platted`;
+      this.collectionIcon = 'pi-trophy';
+    } else {
+      this.collectionKey = `${definition.type}-collection`;
+      this.collectionTitle = definition.title;
+      this.collectionIcon = definition.icon;
+    }
     this.itemLabel = definition.itemLabel;
   }
 
