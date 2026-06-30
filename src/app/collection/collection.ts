@@ -54,6 +54,7 @@ export class CollectionComponent implements OnInit {
   public bookModalSourceLists = '';
   public bookModalImportFlags = '';
   public editingMovieId: number | null = null;
+  private editingMovieRef: Movie | null = null;
   public movieMenuItems: MenuItem[] = [];
   public rsMenuItems: MenuItem[] = [];
 
@@ -340,6 +341,7 @@ export class CollectionComponent implements OnInit {
     this.bookModalSourceLists = '';
     this.bookModalImportFlags = '';
     this.editingMovieId = null;
+    this.editingMovieRef = null;
     this.isEditing = false;
     this.colorPickerTag = null;
     this.showModal = true;
@@ -361,19 +363,12 @@ export class CollectionComponent implements OnInit {
         return;
       }
       if (this.isEditing) {
-        if (this.editingMovieId === null) return;
-        if (this.hasDuplicateMovieId(movieId, this.editingMovieId)) {
-          this.modalError = this.duplicateMovieIdMessage(movieId);
-          return;
-        }
+        const editingMovie = this.editingMovieRef;
+        if (!editingMovie) return;
         this.movies.update(list => list.map(m =>
-          m.id === this.editingMovieId ? { ...m, ...draft, id: movieId } : m
+          m === editingMovie ? { ...m, ...draft, id: movieId } : m
         ));
       } else {
-        if (this.hasDuplicateMovieId(movieId)) {
-          this.modalError = this.duplicateMovieIdMessage(movieId);
-          return;
-        }
         this.movies.update(list => {
           const nextMovie: Movie = { id: movieId, ...draft };
           return [...list, nextMovie];
@@ -387,13 +382,14 @@ export class CollectionComponent implements OnInit {
     this.bookModalSourceLists = '';
     this.bookModalImportFlags = '';
     this.editingMovieId = null;
+    this.editingMovieRef = null;
     this.colorPickerTag = null;
     this.showModal = false;
   }
 
   public deleteMovie(movie: Movie) {
     this.movies.update(list => {
-      const next = list.filter(m => m.id !== movie.id);
+      const next = this.isGameCollection ? list.filter(m => m.id !== movie.id) : list.filter(m => m !== movie);
       return this.isGameCollection ? this.normalizeGameIds(next) : next;
     });
     this.save();
@@ -407,6 +403,7 @@ export class CollectionComponent implements OnInit {
     this.bookModalSourceLists = (movie.sourceLists ?? []).join(', ');
     this.bookModalImportFlags = (movie.importFlags ?? []).join(', ');
     this.editingMovieId = movie.id;
+    this.editingMovieRef = movie;
     this.isEditing = true;
     this.colorPickerTag = null;
     this.showModal = true;
@@ -454,7 +451,7 @@ export class CollectionComponent implements OnInit {
     });
   }
 
-  public trackById(_: number, m: Movie) { return m.id; }
+  public trackById(index: number, m: Movie) { return this.isGameCollection ? m.id : `${m.id}:${index}`; }
 
   public bookAuthor(movie: Movie): string {
     return [movie.authorSurname, movie.authorGivenNames].filter(Boolean).join(', ');
@@ -874,15 +871,6 @@ export class CollectionComponent implements OnInit {
     if (!Number.isFinite(numeric)) return null;
     if (!Number.isInteger(numeric)) return null;
     return numeric > 0 ? numeric : null;
-  }
-
-  private hasDuplicateMovieId(id: number, exceptId?: number): boolean {
-    return this.movies().some(movie => movie.id === id && movie.id !== exceptId);
-  }
-
-  private duplicateMovieIdMessage(id: number): string {
-    const label = this.itemLabel ? this.itemLabel[0].toUpperCase() + this.itemLabel.slice(1) : 'Item';
-    return `${label} number ${id} is already in use.`;
   }
 
   private parseSimpleList(value: unknown) {
