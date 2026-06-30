@@ -551,7 +551,7 @@
 
       <div class="form-group">
         <label>{{ isGameCollection ? 'Order' : 'Number' }}</label>
-        <input type="number" [(ngModel)]="modalMovie.id" [disabled]="isEditing && !isGameCollection" />
+        <input type="number" min="1" step="1" [(ngModel)]="modalMovie.id" (ngModelChange)="modalError = ''" />
       </div>
       <div class="form-group">
         <label>Title</label>
@@ -713,6 +713,7 @@
           {{ isEditing ? 'Save changes' : 'Add ' + itemLabel }}
         </button>
       </div>
+      <div class="error-banner" *ngIf="modalError">{{ modalError }}</div>
     </div>
   </div>
 </div>
