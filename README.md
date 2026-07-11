@@ -306,6 +306,63 @@ to authenticated
 using (coalesce((auth.jwt() -> 'https://mycollection.uk/roles') ? 'admin', false))
 with check (coalesce((auth.jwt() -> 'https://mycollection.uk/roles') ? 'admin', false));
 
+create table if not exists public.feature_suggestion_messages (
+  id uuid primary key default gen_random_uuid(),
+  suggestion_id uuid not null references public.feature_suggestions(id) on delete cascade,
+  author_auth0_id text not null,
+  author_profile_id uuid references public.profiles(id) on delete set null,
+  body text not null check (char_length(trim(body)) >= 1),
+  created_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists feature_suggestion_messages_suggestion_created_at_idx
+  on public.feature_suggestion_messages(suggestion_id, created_at);
+
+alter table public.feature_suggestion_messages enable row level security;
+
+drop policy if exists "participants or admins read suggestion messages" on public.feature_suggestion_messages;
+drop policy if exists "participants or admins add suggestion messages" on public.feature_suggestion_messages;
+
+create policy "participants or admins read suggestion messages"
+on public.feature_suggestion_messages
+for select
+to authenticated
+using (
+  coalesce((auth.jwt() -> 'https://mycollection.uk/roles') ? 'admin', false)
+  or exists (
+    select 1
+    from public.feature_suggestions suggestion
+    where suggestion.id = public.feature_suggestion_messages.suggestion_id
+      and suggestion.auth0_id = (auth.jwt() ->> 'sub')
+  )
+);
+
+create policy "participants or admins add suggestion messages"
+on public.feature_suggestion_messages
+for insert
+to authenticated
+with check (
+  author_auth0_id = (auth.jwt() ->> 'sub')
+  and (
+    coalesce((auth.jwt() -> 'https://mycollection.uk/roles') ? 'admin', false)
+    or exists (
+      select 1
+      from public.feature_suggestions suggestion
+      where suggestion.id = public.feature_suggestion_messages.suggestion_id
+        and suggestion.auth0_id = (auth.jwt() ->> 'sub')
+    )
+  )
+  and (
+    author_profile_id is null
+    or exists (
+      select 1
+      from public.profiles profile
+      where profile.id = public.feature_suggestion_messages.author_profile_id
+        and profile.auth0_id = public.feature_suggestion_messages.author_auth0_id
+    )
+  )
+);
+
 create table if not exists public.friend_messages (
   id uuid primary key default gen_random_uuid(),
   friendship_id uuid not null references public.friendships(id) on delete cascade,

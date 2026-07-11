@@ -75,7 +75,19 @@
     <div class="page-header-inner">
       <span class="page-icon pi {{ collectionIcon }}"></span>
       <div class="page-title-group">
-        <h1 class="page-title">{{ isReadOnly ? friendDisplayName + "'s " + collectionTitle : collectionTitle }}</h1>
+        <div class="page-title-row">
+          <h1 class="page-title">{{ isReadOnly ? friendDisplayName + "'s " + collectionTitle : collectionTitle }}</h1>
+          <button
+            *ngIf="!isReadOnly && isBluRayCollection"
+            type="button"
+            class="header-icon-btn"
+            title="View tags"
+            aria-label="View tags"
+            (click)="openTagsModal()"
+          >
+            <i class="pi pi-tags"></i>
+          </button>
+        </div>
         <span class="page-count">{{ viewTotal }} {{ itemLabel }}s<span *ngIf="isReadOnly"> &middot; read only</span></span>
       </div>
     </div>
@@ -88,7 +100,7 @@
       <input
         class="search-input"
         type="text"
-        *ngIf="!isMusicCollection"
+        *ngIf="!isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary')"
         [placeholder]="searchPlaceholder"
         [(ngModel)]="searchQuery"
       />
@@ -99,14 +111,24 @@
         placeholder="Search artist or title…"
         [(ngModel)]="cdSearch"
       />
-      <button *ngIf="!isMusicCollection && searchQuery" class="clear-btn" (click)="searchQuery = ''" aria-label="Clear">
+      <input
+        class="search-input"
+        type="text"
+        *ngIf="isBluRayCollection && bluraySubTab() === 'diary'"
+        placeholder="Search diary…"
+        [(ngModel)]="diarySearch"
+      />
+      <button *ngIf="!isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary') && searchQuery" class="clear-btn" (click)="searchQuery = ''" aria-label="Clear">
         <i class="pi pi-times"></i>
       </button>
       <button *ngIf="isMusicCollection && cdSearch" class="clear-btn" (click)="cdSearch = ''" aria-label="Clear">
         <i class="pi pi-times"></i>
       </button>
+      <button *ngIf="isBluRayCollection && bluraySubTab() === 'diary' && diarySearch" class="clear-btn" (click)="diarySearch = ''" aria-label="Clear">
+        <i class="pi pi-times"></i>
+      </button>
     </div>
-    <div class="toolbar-actions" *ngIf="!isReadOnly && !isMusicCollection">
+    <div class="toolbar-actions" *ngIf="!isReadOnly && !isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary')">
       <button *ngIf="hiddenCount > 0" class="ghost-btn" type="button" (click)="unhideAll()">
         <i class="pi pi-eye"></i>
         Unhide ({{ hiddenCount }})
@@ -343,6 +365,121 @@
   <!-- ══ NON-MUSIC COLLECTIONS (existing) ════════════════════ -->
   <ng-container *ngIf="!isMusicCollection">
 
+  <!-- Blu-ray sub-nav (Collection / Diary) -->
+  <ng-container *ngIf="isBluRayCollection">
+    <nav class="cd-subnav">
+      <button class="cd-subtab" [class.is-active]="bluraySubTab() === 'collection'" (click)="setBluraySubTab('collection')">
+        <i class="pi pi-film"></i> Collection
+        <span class="cd-subtab-count" *ngIf="movies().length">{{ movies().length }}</span>
+      </button>
+      <button class="cd-subtab" [class.is-active]="bluraySubTab() === 'diary'" (click)="setBluraySubTab('diary')">
+        <i class="pi pi-book"></i> Diary
+        <span class="cd-subtab-count" *ngIf="diaryTotal">{{ diaryTotal }}</span>
+      </button>
+    </nav>
+  </ng-container>
+
+  <!-- ── Diary view ─────────────────────────────────────────────── -->
+  <ng-container *ngIf="isBluRayCollection && bluraySubTab() === 'diary'">
+
+    <!-- Diary filter bar -->
+    <div class="cd-filter-bar">
+      <div class="cd-filter-group">
+        <span class="cd-filter-label">Platform</span>
+        <div class="cd-filter-chips">
+          <button class="cd-chip" [class.is-active]="diaryPlatformFilter === null" (click)="diaryPlatformFilter = null">All</button>
+          <button class="cd-chip diary-chip--disc" [class.is-active]="diaryPlatformFilter === 'disc'" (click)="diaryPlatformFilter = 'disc'">Disc</button>
+          <button class="cd-chip diary-chip--netflix" [class.is-active]="diaryPlatformFilter === 'Netflix'" (click)="diaryPlatformFilter = 'Netflix'">Netflix</button>
+          <button class="cd-chip diary-chip--prime" [class.is-active]="diaryPlatformFilter === 'Prime Video'" (click)="diaryPlatformFilter = 'Prime Video'">Prime</button>
+          <button class="cd-chip diary-chip--disney" [class.is-active]="diaryPlatformFilter === 'Disney+'" (click)="diaryPlatformFilter = 'Disney+'">Disney+</button>
+          <button class="cd-chip diary-chip--cinema" [class.is-active]="diaryPlatformFilter === 'Cinema'" (click)="diaryPlatformFilter = 'Cinema'">Cinema</button>
+        </div>
+      </div>
+      <div class="cd-filter-group">
+        <span class="cd-filter-label">Rewatch</span>
+        <div class="cd-filter-chips">
+          <button class="cd-chip" [class.is-active]="diaryRewatchFilter === null" (click)="diaryRewatchFilter = null">All</button>
+          <button class="cd-chip" [class.is-active]="diaryRewatchFilter === false" (click)="diaryRewatchFilter = false">First watch</button>
+          <button class="cd-chip" [class.is-active]="diaryRewatchFilter === true" (click)="diaryRewatchFilter = true">Rewatch</button>
+        </div>
+      </div>
+      <div class="cd-filter-group">
+        <span class="cd-filter-label">With</span>
+        <div class="cd-filter-chips">
+          <button class="cd-chip" [class.is-active]="diaryCompanionFilter === null" (click)="diaryCompanionFilter = null">All</button>
+          <button class="cd-chip" [class.is-active]="diaryCompanionFilter === 'with soph'" (click)="diaryCompanionFilter = 'with soph'">With Soph</button>
+          <button class="cd-chip" [class.is-active]="diaryCompanionFilter === 'on my own'" (click)="diaryCompanionFilter = 'on my own'">Solo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading state -->
+    <div class="empty-state" *ngIf="!diaryLoaded">
+      <i class="pi pi-spin pi-spinner"></i>
+      <span>Loading diary…</span>
+    </div>
+
+    <!-- Diary column headers -->
+    <div class="diary-list-header" *ngIf="diaryLoaded">
+      <button class="diary-col-sort diary-col-date" (click)="setDiarySort('date')">
+        Date<span class="sort-arrow" *ngIf="diarySortField === 'date'">{{ diarySortDir === 'asc' ? '↑' : '↓' }}</span>
+      </button>
+      <button class="diary-col-sort diary-col-title" (click)="setDiarySort('title')">
+        Film<span class="sort-arrow" *ngIf="diarySortField === 'title'">{{ diarySortDir === 'asc' ? '↑' : '↓' }}</span>
+      </button>
+      <button class="diary-col-sort diary-col-rating" (click)="setDiarySort('rating')">
+        Rating<span class="sort-arrow" *ngIf="diarySortField === 'rating'">{{ diarySortDir === 'asc' ? '↑' : '↓' }}</span>
+      </button>
+    </div>
+
+    <div class="result-count" *ngIf="diaryLoaded && (diarySearch || diaryRewatchFilter !== null || diaryCompanionFilter)">
+      {{ filteredDiaryEntries.length }} of {{ diaryTotal }} entries
+    </div>
+
+    <div class="empty-state" *ngIf="filteredDiaryEntries.length === 0">
+      <i class="pi pi-search"></i>
+      <span>No diary entries match the current filters</span>
+    </div>
+
+    <div
+      class="diary-row"
+      *ngFor="let e of filteredDiaryEntries"
+    >
+      <span class="diary-date">{{ diaryFormatDate(e.watchedDate) }}</span>
+      <div class="diary-film-group">
+        <div class="diary-title-row">
+          <a class="diary-title" [href]="e.letterboxdUri" target="_blank" rel="noopener">{{ e.name }}</a>
+          <span class="diary-year">{{ e.year }}</span>
+        </div>
+        <div class="diary-tags" *ngIf="e.platform || e.rewatch || e.tags.length > 0">
+          <span class="diary-badge diary-badge--platform"
+            [class.diary-badge--bluray]="e.platform === 'Blu-ray' || e.platform === '4K Blu-ray'"
+            [class.diary-badge--dvd]="e.platform === 'DVD'"
+            [class.diary-badge--netflix]="e.platform === 'Netflix'"
+            [class.diary-badge--prime]="e.platform === 'Prime Video'"
+            [class.diary-badge--disney]="e.platform === 'Disney+'"
+            [class.diary-badge--cinema]="e.platform === 'Cinema'"
+            *ngIf="e.platform"
+          >{{ e.platform }}</span>
+          <span class="diary-badge diary-badge--rewatch" *ngIf="e.rewatch">Rewatch</span>
+          <span
+            *ngFor="let tag of e.tags"
+            class="diary-badge"
+            [class.diary-badge--soph]="tag.toLowerCase() === 'with soph'"
+            [class.diary-badge--solo]="tag.toLowerCase() === 'on my own'"
+            [class.diary-badge--tag]="tag.toLowerCase() !== 'with soph' && tag.toLowerCase() !== 'on my own'"
+          >{{ tag }}</span>
+        </div>
+      </div>
+      <span class="diary-rating" *ngIf="e.rating">{{ diaryRatingStars(e.rating) }}</span>
+      <span class="diary-rating diary-rating--none" *ngIf="!e.rating">—</span>
+    </div>
+
+  </ng-container><!-- /diary -->
+
+  <!-- Column headers (collection view only) -->
+  <ng-container *ngIf="!isBluRayCollection || bluraySubTab() === 'collection'">
+
   <!-- Column headers -->
   <div class="col-headers">
     <button class="col-sort col-sort-num" (click)="setSort(primarySortField)">
@@ -399,6 +536,10 @@
 
           <div class="item-body">
             <div class="item-title">{{ movie.title }}</div>
+            <div class="bluray-meta-row" *ngIf="isBluRayCollection && (movie.director || movie.releaseYear)">
+              <span *ngIf="movie.director">{{ movie.director }}</span>
+              <span *ngIf="movie.releaseYear">{{ movie.releaseYear }}</span>
+            </div>
             <div class="book-byline" *ngIf="isBookCollection && bookAuthor(movie)">{{ bookAuthor(movie) }}</div>
             <div class="book-meta-row" *ngIf="isBookCollection && (movie.publicationYear || movie.publicationPlace || movie.publisher)">
               <span class="book-meta-chip" *ngIf="movie.publicationYear">{{ movie.publicationYear }}</span>
@@ -464,7 +605,42 @@
     </ng-container>
   </div>
 
+  </ng-container><!-- /collection view -->
+
   </ng-container><!-- /!isMusicCollection -->
+
+  <!-- Tags Modal -->
+  <div class="modal-backdrop" *ngIf="showTagsModal" (click)="closeTagsModal()">
+    <div class="modal tag-list-modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Blu-ray Tags</h2>
+        <button class="modal-close" (click)="closeTagsModal()"><i class="pi pi-times"></i></button>
+      </div>
+
+      <div class="tag-list-empty" *ngIf="createdTagSummaries.length === 0">
+        <i class="pi pi-tags"></i>
+        <span>No tags created yet</span>
+      </div>
+
+      <div class="created-tag-list" *ngIf="createdTagSummaries.length > 0">
+        <button
+          *ngFor="let summary of createdTagSummaries"
+          type="button"
+          class="created-tag-row"
+          (click)="filterByTag(summary.tag)"
+        >
+          <span
+            class="chip tag-chip"
+            [ngClass]="!summary.color ? 'chip-0' : ''"
+            [style.background]="summary.color?.bg ?? null"
+            [style.color]="summary.color?.text ?? null"
+            [style.border-color]="summary.color?.border ?? null"
+          >{{ summary.tag }}</span>
+          <span class="created-tag-count">{{ summary.count }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- CD Edit Modal -->
   <div class="modal-backdrop" *ngIf="showCdModal" (click)="closeCdModal()">
@@ -563,6 +739,17 @@
           autofocus
         />
       </div>
+
+      <ng-container *ngIf="isBluRayCollection">
+        <div class="form-group">
+          <label>Director</label>
+          <input type="text" [(ngModel)]="modalMovie.director" placeholder="Director name" />
+        </div>
+        <div class="form-group">
+          <label>Year</label>
+          <input type="text" [(ngModel)]="modalMovie.releaseYear" placeholder="e.g. 1994" />
+        </div>
+      </ng-container>
 
       <ng-container *ngIf="isBookCollection">
         <div class="form-group">

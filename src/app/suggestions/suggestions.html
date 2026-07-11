@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">Feature Requests</p>
       <h1>Suggestions</h1>
-      <p class="subcopy">Have an idea for the site? Send it here.</p>
+      <p class="subcopy">Raise an improvement, track its status, and keep the conversation in one place.</p>
     </div>
   </header>
 
@@ -20,7 +20,7 @@
       <div class="panel-head">
         <div>
           <p class="eyebrow">New Suggestion</p>
-          <h2>Send feedback to the admin team</h2>
+          <h2>Raise something clearly</h2>
         </div>
       </div>
 
@@ -43,7 +43,7 @@
             [(ngModel)]="bodyInput"
             minlength="10"
             maxlength="2000"
-            placeholder="Describe your idea in detail..."
+            placeholder="Describe the problem, expected outcome, and anything that would help the fixer understand it."
           ></textarea>
           <small class="field-help">Minimum 10 characters &mdash; current: {{ bodyLen }}</small>
         </label>
@@ -65,7 +65,7 @@
       <div class="panel-head">
         <div>
           <p class="eyebrow">My Suggestions</p>
-          <h2>What you have already sent</h2>
+          <h2>Status and replies</h2>
         </div>
       </div>
 
@@ -76,11 +76,47 @@
       <div class="list" *ngIf="ownSuggestions.length > 0">
         <article class="suggestion-card" *ngFor="let s of ownSuggestions; trackBy: trackById">
           <div class="suggestion-top">
-            <strong>{{ s.title }}</strong>
-            <span class="status-pill" [ngClass]="'status-' + s.status">{{ s.status }}</span>
+            <div>
+              <strong>{{ s.title }}</strong>
+              <span class="meta">Raised {{ s.created_at | date:'medium' }}</span>
+            </div>
+            <span class="status-pill" [ngClass]="'status-' + s.status">{{ statusLabel(s.status) }}</span>
           </div>
-          <p>{{ s.body }}</p>
-          <span class="meta">{{ s.created_at | date:'medium' }}</span>
+          <p class="suggestion-body">{{ s.body }}</p>
+          <div class="status-explainer">
+            <i class="pi pi-info-circle"></i>
+            <span>{{ statusDescription(s.status) }}</span>
+          </div>
+
+          <div class="thread">
+            <div class="thread-title">Conversation</div>
+            <div class="empty thread-empty" *ngIf="suggestionMessages(s.id).length === 0">
+              No replies yet.
+            </div>
+            <div class="thread-message" *ngFor="let message of suggestionMessages(s.id)">
+              <div class="thread-message-top">
+                <strong>{{ authorName(message) }}</strong>
+                <span>{{ message.created_at | date:'short' }}</span>
+              </div>
+              <p>{{ message.body }}</p>
+            </div>
+          </div>
+
+          <div class="reply-box">
+            <textarea
+              rows="3"
+              [(ngModel)]="messageDrafts[s.id]"
+              placeholder="Reply with extra context or answer a question..."
+            ></textarea>
+            <button
+              type="button"
+              class="secondary-btn"
+              [disabled]="!canSendMessage(s)"
+              (click)="sendMessage(s)"
+            >
+              {{ savingMessageIds.has(s.id) ? 'Sending...' : 'Send Reply' }}
+            </button>
+          </div>
         </article>
       </div>
     </section>
@@ -91,6 +127,7 @@
           <p class="eyebrow">Admin Inbox</p>
           <h2>All submitted suggestions
             <span class="count-pill" *ngIf="adminNewCount">{{ adminNewCount }} new</span>
+            <span class="count-pill count-pill--work" *ngIf="hasOpenAdminWork">open work</span>
           </h2>
         </div>
       </div>
@@ -102,18 +139,70 @@
           <div class="suggestion-top">
             <div>
               <strong>{{ s.title }}</strong>
-              <span class="meta" *ngIf="s.profile?.username">@{{ s.profile?.username }}</span>
+              <span class="meta">
+                <ng-container *ngIf="s.profile?.username">@{{ s.profile?.username }} · </ng-container>
+                Raised {{ s.created_at | date:'medium' }}
+              </span>
             </div>
-            <select
-              class="status-select"
-              [ngModel]="s.status"
-              (ngModelChange)="updateStatus(s, $event)"
-            >
-              <option *ngFor="let st of adminStatuses" [value]="st">{{ st }}</option>
-            </select>
+            <span class="status-pill" [ngClass]="'status-' + s.status">{{ statusLabel(s.status) }}</span>
           </div>
-          <p>{{ s.body }}</p>
-          <span class="meta">{{ s.created_at | date:'medium' }}</span>
+          <p class="suggestion-body">{{ s.body }}</p>
+
+          <div class="admin-update">
+            <label class="field compact-field">
+              <span>Status</span>
+              <select class="status-select" [(ngModel)]="statusDrafts[s.id]">
+                <option *ngFor="let st of adminStatuses" [value]="st">{{ statusLabel(st) }}</option>
+              </select>
+              <small class="field-help">{{ statusDescription(statusDrafts[s.id] || s.status) }}</small>
+            </label>
+            <label class="field compact-field update-note">
+              <span>Update note</span>
+              <textarea
+                rows="3"
+                [(ngModel)]="statusNotes[s.id]"
+                placeholder="Tell the raiser what changed, what you need, or why it was closed..."
+              ></textarea>
+            </label>
+            <button
+              type="button"
+              class="primary-btn"
+              [disabled]="!canSaveStatus(s)"
+              (click)="saveStatusUpdate(s)"
+            >
+              {{ savingStatusIds.has(s.id) ? 'Saving...' : 'Save Update' }}
+            </button>
+          </div>
+
+          <div class="thread">
+            <div class="thread-title">Conversation</div>
+            <div class="empty thread-empty" *ngIf="suggestionMessages(s.id).length === 0">
+              No discussion yet.
+            </div>
+            <div class="thread-message" *ngFor="let message of suggestionMessages(s.id)">
+              <div class="thread-message-top">
+                <strong>{{ authorName(message) }}</strong>
+                <span>{{ message.created_at | date:'short' }}</span>
+              </div>
+              <p>{{ message.body }}</p>
+            </div>
+          </div>
+
+          <div class="reply-box">
+            <textarea
+              rows="3"
+              [(ngModel)]="messageDrafts[s.id]"
+              placeholder="Ask a question or leave an implementation note..."
+            ></textarea>
+            <button
+              type="button"
+              class="secondary-btn"
+              [disabled]="!canSendMessage(s)"
+              (click)="sendMessage(s)"
+            >
+              {{ savingMessageIds.has(s.id) ? 'Sending...' : 'Send Message' }}
+            </button>
+          </div>
         </article>
       </div>
     </section>

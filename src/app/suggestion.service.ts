@@ -17,6 +17,16 @@ export interface FeatureSuggestion {
   profile?: Profile;
 }
 
+export interface SuggestionMessage {
+  id: string;
+  suggestion_id: string;
+  author_auth0_id: string;
+  author_profile_id: string | null;
+  body: string;
+  created_at: string;
+  author?: Profile;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SuggestionService {
   constructor(private supabase: SupabaseService) {}
@@ -92,6 +102,55 @@ export class SuggestionService {
     }
   }
 
+  public async listMessages(suggestionIds: string[]): Promise<Record<string, SuggestionMessage[]>> {
+    const ids = [...new Set(suggestionIds.filter(Boolean))];
+    if (ids.length === 0) return {};
+
+    const client = await this.supabase.getClient();
+    if (!client) return {};
+
+    const { data, error } = await client.from('feature_suggestion_messages')
+      .select(`*, author:profiles!author_profile_id(${PUBLIC_PROFILE_FIELDS})`)
+      .in('suggestion_id', ids)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      throw this.describeMessageError(error);
+    }
+
+    return ((data ?? []) as SuggestionMessage[]).reduce<Record<string, SuggestionMessage[]>>((acc, message) => {
+      if (!acc[message.suggestion_id]) acc[message.suggestion_id] = [];
+      acc[message.suggestion_id].push(message);
+      return acc;
+    }, {});
+  }
+
+  public async addMessage(
+    suggestionId: string,
+    authorAuth0Id: string,
+    authorProfileId: string | null,
+    body: string
+  ): Promise<SuggestionMessage> {
+    const client = await this.supabase.getClient();
+    if (!client) throw new Error('Supabase unavailable');
+
+    const { data, error } = await client.from('feature_suggestion_messages')
+      .insert({
+        suggestion_id: suggestionId,
+        author_auth0_id: authorAuth0Id,
+        author_profile_id: authorProfileId,
+        body: body.trim()
+      })
+      .select(`*, author:profiles!author_profile_id(${PUBLIC_PROFILE_FIELDS})`)
+      .single();
+
+    if (error) {
+      throw this.describeMessageError(error);
+    }
+
+    return data as SuggestionMessage;
+  }
+
   private describeWriteError(error: { code?: string; message?: string }): Error {
     const message = error.message ?? 'Supabase request failed.';
     const lower = message.toLowerCase();
@@ -114,6 +173,25 @@ export class SuggestionService {
 
     if (lower.includes('row-level security') || lower.includes('violates row-level security')) {
       return new Error('Your profile does not have permission to submit suggestions yet.');
+    }
+
+    return new Error(message);
+  }
+
+  private describeMessageError(error: { code?: string; message?: string }): Error {
+    const message = error.message ?? 'Supabase request failed.';
+    const lower = message.toLowerCase();
+
+    if (error.code === 'PGRST205' || lower.includes('feature_suggestion_messages')) {
+      return new Error('Supabase feature_suggestion_messages table is missing.');
+    }
+
+    if (lower.includes('char_length(trim(body))')) {
+      return new Error('Messages must not be empty.');
+    }
+
+    if (lower.includes('row-level security') || lower.includes('violates row-level security')) {
+      return new Error('You do not have permission to add a message to this suggestion.');
     }
 
     return new Error(message);

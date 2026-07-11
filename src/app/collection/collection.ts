@@ -16,9 +16,12 @@ import { CollectionDefinition, getCollectionDefinition, normalizeEnabledCollecti
 import { TagColorService, TagColor } from '../tag-color.service';
 import { CdCollectionService } from '../cd-collection.service';
 import { CdAlbum, CdCompilation, CdWishlistItem, CdRsEntry, CdSubTab, RsTier, CdSortField, CdSortDir } from '../cd-types';
+import { DiaryEntry } from '../diary.data';
+import { DiaryService } from '../diary.service';
 
 type SortField = 'id' | 'title';
 type SortDir = 'asc' | 'desc';
+type TagSummary = { tag: string; count: number; color: TagColor | null };
 
 @Component({
   selector: 'app-collection',
@@ -73,8 +76,20 @@ export class CollectionComponent implements OnInit {
   // tag color picker
   public colorPickerTag: string | null = null;
   public tagColors: Record<string, TagColor> = {};
+  public showTagsModal = false;
 
   public accountMenuOpen = false;
+
+  // ── Blu-ray diary ─────────────────────────────────────────
+  public bluraySubTab = signal<'collection' | 'diary'>('collection');
+  public diaryEntries = signal<DiaryEntry[]>([]);
+  public diaryLoaded = false;
+  public diarySearch = '';
+  public diarySortField: 'date' | 'title' | 'rating' = 'date';
+  public diarySortDir: 'asc' | 'desc' = 'desc';
+  public diaryRewatchFilter: boolean | null = null;
+  public diaryCompanionFilter: string | null = null;
+  public diaryPlatformFilter: string | null = null;
 
   // ── Music / CD catalogue ──────────────────────────────────
   public cdSubTab = signal<CdSubTab>('albums');
@@ -109,6 +124,7 @@ export class CollectionComponent implements OnInit {
   private readonly confirmationService = inject(ConfirmationService);
   private readonly tagColorService = inject(TagColorService);
   private readonly cdService = inject(CdCollectionService);
+  private readonly diaryService = inject(DiaryService);
 
   public readonly userDisplay$ = this.auth.user$.pipe(
     map(u => u?.email ?? u?.name ?? u?.nickname ?? 'Signed in')
@@ -174,6 +190,15 @@ export class CollectionComponent implements OnInit {
     if (this.activeCollectionPath === 'music') {
       void this.initCdData();
     }
+    if (this.activeCollectionPath === 'bluray') {
+      void this.initDiaryData();
+    }
+  }
+
+  private async initDiaryData() {
+    const entries = await this.diaryService.loadEntries();
+    this.diaryEntries.set(entries);
+    this.diaryLoaded = true;
   }
 
   private async initCdData() {
@@ -205,6 +230,10 @@ export class CollectionComponent implements OnInit {
         m.title.toLowerCase().includes(q) ||
         String(m.id).includes(q) ||
         (m.tags ?? []).some(tag => tag.toLowerCase().includes(q)) ||
+        (this.isBluRayCollection && [
+          m.director,
+          m.releaseYear,
+        ].some(value => value?.toLowerCase().includes(q))) ||
         (this.isBookCollection && [
           m.authorSurname,
           m.authorGivenNames,
@@ -245,6 +274,7 @@ export class CollectionComponent implements OnInit {
   }
   public get isGameCollection() { return this.itemLabel === 'game'; }
   public get isBookCollection() { return this.activeCollectionPath === 'books'; }
+  public get isBluRayCollection() { return this.activeCollectionPath === 'bluray'; }
   public get primarySortField(): SortField { return 'id'; }
   public get primarySortLabel() { return this.isGameCollection ? 'Order' : '#'; }
   public get searchPlaceholder() {
@@ -318,6 +348,8 @@ export class CollectionComponent implements OnInit {
       title: '',
       notes: '',
       tags: [],
+      director: '',
+      releaseYear: '',
       platinumed: this.isPlatted,
       platform: '',
       format: '',
@@ -490,6 +522,42 @@ export class CollectionComponent implements OnInit {
     this.modalTags = parts.join(',').replace(/^\s*,\s*/, '') + ', ';
   }
 
+  public get createdTagSummaries(): TagSummary[] {
+    const summaries = new Map<string, { tag: string; count: number }>();
+    for (const movie of this.movies()) {
+      for (const tag of movie.tags ?? []) {
+        const trimmed = tag.trim();
+        if (!trimmed) continue;
+        const key = trimmed.toLowerCase();
+        const existing = summaries.get(key);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          summaries.set(key, { tag: trimmed, count: 1 });
+        }
+      }
+    }
+    return [...summaries.values()]
+      .sort((a, b) => a.tag.localeCompare(b.tag))
+      .map(summary => ({
+        ...summary,
+        color: this.getTagColor(summary.tag),
+      }));
+  }
+
+  public openTagsModal(): void {
+    this.showTagsModal = true;
+  }
+
+  public closeTagsModal(): void {
+    this.showTagsModal = false;
+  }
+
+  public filterByTag(tag: string): void {
+    this.searchQuery = tag;
+    this.closeTagsModal();
+  }
+
   // ── Tag colors ─────────────────────────────────────────────
   private async loadTagColors(): Promise<void> {
     const remote = await this.storage.loadTagColors(this.baseCollectionKey);
@@ -580,6 +648,64 @@ export class CollectionComponent implements OnInit {
   public onDragEnd() {
     this.draggingIndex = null;
     this.dragOverIndex = null;
+  }
+
+  // ── Blu-ray diary helpers ─────────────────────────────────
+  public setBluraySubTab(tab: 'collection' | 'diary') {
+    this.bluraySubTab.set(tab);
+    this.diarySearch = '';
+    this.diaryRewatchFilter = null;
+    this.diaryCompanionFilter = null;
+    this.diaryPlatformFilter = null;
+  }
+
+  public setDiarySort(field: 'date' | 'title' | 'rating') {
+    if (this.diarySortField === field) {
+      this.diarySortDir = this.diarySortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.diarySortField = field;
+      this.diarySortDir = field === 'date' ? 'desc' : 'asc';
+    }
+  }
+
+  public get filteredDiaryEntries(): DiaryEntry[] {
+    let list = [...this.diaryEntries()];
+    const q = this.diarySearch.trim().toLowerCase();
+    if (q) list = list.filter(e =>
+      e.name.toLowerCase().includes(q) ||
+      (e.platform ?? '').toLowerCase().includes(q) ||
+      e.tags.some(t => t.toLowerCase().includes(q))
+    );
+    if (this.diaryRewatchFilter !== null) list = list.filter(e => e.rewatch === this.diaryRewatchFilter);
+    if (this.diaryCompanionFilter) {
+      const cf = this.diaryCompanionFilter.toLowerCase();
+      list = list.filter(e => e.tags.some(t => t.toLowerCase() === cf));
+    }
+    if (this.diaryPlatformFilter === 'disc') {
+      list = list.filter(e => e.platform === 'Blu-ray' || e.platform === '4K Blu-ray' || e.platform === 'DVD');
+    } else if (this.diaryPlatformFilter) {
+      list = list.filter(e => e.platform === this.diaryPlatformFilter);
+    }
+    return list.sort((a, b) => {
+      let cmp = 0;
+      if (this.diarySortField === 'date')   cmp = a.watchedDate.localeCompare(b.watchedDate);
+      else if (this.diarySortField === 'title')  cmp = a.name.localeCompare(b.name);
+      else if (this.diarySortField === 'rating') cmp = (a.rating ?? 0) - (b.rating ?? 0);
+      return this.diarySortDir === 'asc' ? cmp : -cmp;
+    });
+  }
+
+  public get diaryTotal(): number { return this.diaryEntries().length; }
+
+  public diaryRatingStars(rating: number | null): string {
+    if (!rating) return '';
+    return '★'.repeat(Math.floor(rating)) + (rating % 1 >= 0.5 ? '½' : '');
+  }
+
+  public diaryFormatDate(dateStr: string): string {
+    if (!dateStr) return '';
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   // ── CD catalogue helpers ──────────────────────────────────
@@ -854,6 +980,8 @@ export class CollectionComponent implements OnInit {
     return {
       title,
       notes: this.normalizeText(this.modalMovie.notes),
+      director: this.normalizeText(this.modalMovie.director),
+      releaseYear: this.normalizeText(this.modalMovie.releaseYear),
       tags: this.parseTags(this.modalTags),
     };
   }

@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { ProfileService, Profile } from '../profile.service';
 import { SupabaseService } from '../supabase.service';
 import { AuthRoleService } from '../auth-role.service';
-import { SuggestionService, FeatureSuggestion, SuggestionStatus } from '../suggestion.service';
+import { SuggestionService, FeatureSuggestion, SuggestionMessage, SuggestionStatus } from '../suggestion.service';
 import { EmailNotificationsService } from '../email-notifications.service';
 import { normalizeEnabledCollections } from '../collection-types';
 
@@ -35,6 +35,12 @@ export class SuggestionsComponent implements OnInit {
   public ownSuggestions: FeatureSuggestion[] = [];
   public adminSuggestions: FeatureSuggestion[] = [];
   public readonly adminStatuses: SuggestionStatus[] = ['new', 'reviewing', 'planned', 'done', 'dismissed'];
+  public statusDrafts: Record<string, SuggestionStatus> = {};
+  public statusNotes: Record<string, string> = {};
+  public messageDrafts: Record<string, string> = {};
+  public savingStatusIds = new Set<string>();
+  public savingMessageIds = new Set<string>();
+  public messagesBySuggestionId: Record<string, SuggestionMessage[]> = {};
 
   private readonly router = inject(Router);
   private readonly supabase = inject(SupabaseService);
@@ -111,16 +117,119 @@ export class SuggestionsComponent implements OnInit {
     }
   }
 
-  public async updateStatus(suggestion: FeatureSuggestion, status: SuggestionStatus) {
-    if (!this.isAdmin || suggestion.status === status) return;
+  public get hasOpenAdminWork() {
+    return this.adminSuggestions.some(s => s.status !== 'done' && s.status !== 'dismissed');
+  }
 
+  public statusLabel(status: SuggestionStatus): string {
+    const labels: Record<SuggestionStatus, string> = {
+      new: 'New',
+      reviewing: 'Reviewing',
+      planned: 'Planned',
+      done: 'Done',
+      dismissed: 'Dismissed',
+    };
+    return labels[status];
+  }
+
+  public statusDescription(status: SuggestionStatus): string {
+    const descriptions: Record<SuggestionStatus, string> = {
+      new: 'Waiting for an admin to look at it.',
+      reviewing: 'Being clarified or assessed.',
+      planned: 'Accepted and queued for work.',
+      done: 'Completed.',
+      dismissed: 'Not being taken forward.',
+    };
+    return descriptions[status];
+  }
+
+  public suggestionMessages(suggestionId: string): SuggestionMessage[] {
+    return this.messagesBySuggestionId[suggestionId] ?? [];
+  }
+
+  public authorName(message: SuggestionMessage): string {
+    return message.author?.username ?? (message.author_auth0_id === this.auth0Id ? 'You' : 'Admin');
+  }
+
+  public canSaveStatus(suggestion: FeatureSuggestion): boolean {
+    return this.isAdmin
+      && !this.savingStatusIds.has(suggestion.id)
+      && (
+        this.statusDrafts[suggestion.id] !== suggestion.status
+        || !!this.statusNotes[suggestion.id]?.trim()
+      );
+  }
+
+  public canSendMessage(suggestion: FeatureSuggestion): boolean {
+    return !!this.auth0Id
+      && !this.savingMessageIds.has(suggestion.id)
+      && !!this.messageDrafts[suggestion.id]?.trim();
+  }
+
+  public async saveStatusUpdate(suggestion: FeatureSuggestion) {
+    if (!this.isAdmin) return;
+    const nextStatus = this.statusDrafts[suggestion.id] ?? suggestion.status;
+    const note = this.statusNotes[suggestion.id]?.trim() ?? '';
+    if (nextStatus === suggestion.status && !note) return;
+
+    this.savingStatusIds = new Set(this.savingStatusIds).add(suggestion.id);
+    this.syncView(() => { this.error = ''; this.success = ''; });
     try {
-      await this.suggestionService.updateStatus(suggestion.id, status);
-      void this.emailNotifications.notifySuggestionStatusChanged(suggestion.id, this.pageUrl());
+      if (nextStatus !== suggestion.status) {
+        await this.suggestionService.updateStatus(suggestion.id, nextStatus);
+        void this.emailNotifications.notifySuggestionStatusChanged(suggestion.id, this.pageUrl());
+      }
+      if (note) {
+        const prefix = nextStatus !== suggestion.status
+          ? `Status changed to ${this.statusLabel(nextStatus)}. `
+          : '';
+        await this.suggestionService.addMessage(
+          suggestion.id,
+          this.auth0Id,
+          this.currentProfile?.id ?? null,
+          `${prefix}${note}`
+        );
+      }
+      this.syncView(() => {
+        this.statusNotes[suggestion.id] = '';
+        this.success = 'Suggestion updated.';
+      });
       await this.refresh();
     } catch (err) {
       console.error('Failed to update status', err);
-      this.syncView(() => { this.error = 'Failed to update suggestion status.'; });
+      this.syncView(() => { this.error = err instanceof Error ? err.message : 'Failed to update suggestion status.'; });
+    } finally {
+      this.syncView(() => {
+        this.savingStatusIds = this.removeSavingId(this.savingStatusIds, suggestion.id);
+      });
+    }
+  }
+
+  public async sendMessage(suggestion: FeatureSuggestion) {
+    const body = this.messageDrafts[suggestion.id]?.trim() ?? '';
+    if (!this.auth0Id || !body) return;
+
+    this.savingMessageIds = new Set(this.savingMessageIds).add(suggestion.id);
+    this.syncView(() => { this.error = ''; this.success = ''; });
+    try {
+      await this.suggestionService.addMessage(
+        suggestion.id,
+        this.auth0Id,
+        this.currentProfile?.id ?? null,
+        body
+      );
+      this.syncView(() => {
+        this.messageDrafts[suggestion.id] = '';
+        this.success = 'Message sent.';
+      });
+      await this.refresh();
+    } catch (err) {
+      console.error('Failed to send suggestion message', err);
+      this.syncView(() => { this.error = err instanceof Error ? err.message : 'Failed to send message.'; });
+    } finally {
+      this.syncView(() => {
+        this.savingMessageIds = this.removeSavingId(this.savingMessageIds, suggestion.id);
+      });
     }
   }
 
@@ -146,9 +255,23 @@ export class SuggestionsComponent implements OnInit {
       }
     }
 
+    const suggestionIds = [...new Set([...ownResult, ...adminResult].map(s => s.id))];
+    let messages: Record<string, SuggestionMessage[]> = {};
+    try {
+      messages = await this.suggestionService.listMessages(suggestionIds);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.syncView(() => { this.error = msg; });
+    }
+
     this.syncView(() => {
       this.ownSuggestions = ownResult;
       this.adminSuggestions = adminResult;
+      this.messagesBySuggestionId = messages;
+      this.statusDrafts = adminResult.reduce<Record<string, SuggestionStatus>>((acc, suggestion) => {
+        acc[suggestion.id] = this.statusDrafts[suggestion.id] ?? suggestion.status;
+        return acc;
+      }, {});
     });
   }
 
@@ -158,5 +281,11 @@ export class SuggestionsComponent implements OnInit {
 
   private syncView(update: () => void) {
     this.zone.run(() => { update(); this.cdr.detectChanges(); });
+  }
+
+  private removeSavingId(ids: Set<string>, id: string): Set<string> {
+    const next = new Set(ids);
+    next.delete(id);
+    return next;
   }
 }

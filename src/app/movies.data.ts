@@ -3,6 +3,8 @@ export interface Movie {
   title: string;
   notes: string;
   tags?: string[];
+  director?: string;
+  releaseYear?: string;
   platinumed?: boolean;
   platform?: string;
   format?: 'disc' | 'digital' | '';
