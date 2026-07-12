@@ -91,6 +91,20 @@ export class CollectionComponent implements OnInit {
   public diaryCompanionFilter: string | null = null;
   public diaryPlatformFilter: string | null = null;
 
+  // ── Diary add modal ────────────────────────────────────────
+  public showDiaryAddModal = false;
+  public diaryModalName = '';
+  public diaryModalYear: number | null = null;
+  public diaryModalDate = '';
+  public diaryModalRating: number | null = null;
+  public diaryModalRewatch = false;
+  public diaryModalPlatform: string | null = null;
+  public diaryModalCompanion: string | null = null;
+  public diaryModalTags = '';
+  public diaryModalUri = '';
+  public diaryModalError = '';
+  public diaryModalSaving = false;
+
   // ── Music / CD catalogue ──────────────────────────────────
   public cdSubTab = signal<CdSubTab>('albums');
   public cdAlbums = signal<CdAlbum[]>([]);
@@ -199,6 +213,55 @@ export class CollectionComponent implements OnInit {
     const entries = await this.diaryService.loadEntries();
     this.diaryEntries.set(entries);
     this.diaryLoaded = true;
+  }
+
+  public openAddDiary() {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    this.diaryModalName = '';
+    this.diaryModalYear = null;
+    this.diaryModalDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    this.diaryModalRating = null;
+    this.diaryModalRewatch = false;
+    this.diaryModalPlatform = null;
+    this.diaryModalCompanion = null;
+    this.diaryModalTags = '';
+    this.diaryModalUri = '';
+    this.diaryModalError = '';
+    this.diaryModalSaving = false;
+    this.showDiaryAddModal = true;
+  }
+
+  public closeDiaryAddModal() {
+    this.showDiaryAddModal = false;
+  }
+
+  public async saveDiaryEntry(): Promise<void> {
+    this.diaryModalError = '';
+    const name = this.diaryModalName.trim();
+    if (!name) { this.diaryModalError = 'Film title is required.'; return; }
+    const rawYear = this.diaryModalYear;
+    const year = rawYear !== null && Number.isFinite(rawYear) ? Math.round(rawYear) : null;
+    if (!year || year < 1888) { this.diaryModalError = 'Please enter a valid year.'; return; }
+    if (!this.diaryModalDate) { this.diaryModalError = 'Watch date is required.'; return; }
+    const extraTags = this.parseTags(this.diaryModalTags);
+    const tags = this.diaryModalCompanion ? [this.diaryModalCompanion, ...extraTags] : extraTags;
+    const entry: DiaryEntry = {
+      name,
+      year,
+      watchedDate: this.diaryModalDate,
+      rating: this.diaryModalRating,
+      rewatch: this.diaryModalRewatch,
+      platform: this.diaryModalPlatform,
+      tags,
+      letterboxdUri: this.diaryModalUri.trim(),
+    };
+    this.diaryModalSaving = true;
+    const ok = await this.diaryService.addEntry(entry);
+    this.diaryModalSaving = false;
+    if (!ok) { this.diaryModalError = 'Failed to save entry. Please try again.'; return; }
+    this.diaryEntries.update(list => [entry, ...list]);
+    this.closeDiaryAddModal();
   }
 
   private async initCdData() {
