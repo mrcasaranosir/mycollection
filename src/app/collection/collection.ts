@@ -18,6 +18,8 @@ import { CdCollectionService } from '../cd-collection.service';
 import { CdAlbum, CdCompilation, CdWishlistItem, CdRsEntry, CdSubTab, RsTier, CdSortField, CdSortDir } from '../cd-types';
 import { DiaryEntry } from '../diary.data';
 import { DiaryService } from '../diary.service';
+import { PlatLogService, PlatEntry } from '../plat-log.service';
+import { SupabaseService } from '../supabase.service';
 
 type SortField = 'id' | 'title';
 type SortDir = 'asc' | 'desc';
@@ -91,6 +93,32 @@ export class CollectionComponent implements OnInit {
   public diaryCompanionFilter: string | null = null;
   public diaryPlatformFilter: string | null = null;
 
+  // ── Games plat log ─────────────────────────────────────────
+  public gamesSubTab = signal<'collection' | 'platlog'>('collection');
+  public platLogEntries = signal<PlatEntry[]>([]);
+  public platLogLoaded = false;
+  public platLogSearch = '';
+  public platLogSortDir: 'asc' | 'desc' = 'desc';
+  public platLogYearFilter: string | null = null;
+  public platLogSourceFilter: string | null = null;
+  public platLogPartnerFilter: string | null = null;
+
+  // ── PSN sync ───────────────────────────────────────────────
+  public platLogPsnNpsso = '';
+  public platLogPsnSyncing = false;
+  public platLogPsnConnected = false;
+  public platLogPsnSyncResult: { new_count: number; total_psn: number; already_synced: number } | null = null;
+  public platLogPsnError = '';
+
+  // ── Plat log add modal ─────────────────────────────────────
+  public showPlatModal = false;
+  public platModalDate = '';
+  public platModalTitle = '';
+  public platModalSource: string = 'PS5';
+  public platModalCoop = '';
+  public platModalError = '';
+  public platModalSaving = false;
+
   // ── Diary add modal ────────────────────────────────────────
   public showDiaryAddModal = false;
   public diaryModalName = '';
@@ -139,6 +167,8 @@ export class CollectionComponent implements OnInit {
   private readonly tagColorService = inject(TagColorService);
   private readonly cdService = inject(CdCollectionService);
   private readonly diaryService = inject(DiaryService);
+  private readonly platLogService = inject(PlatLogService);
+  private readonly supabase = inject(SupabaseService);
 
   public readonly userDisplay$ = this.auth.user$.pipe(
     map(u => u?.email ?? u?.name ?? u?.nickname ?? 'Signed in')
@@ -207,12 +237,167 @@ export class CollectionComponent implements OnInit {
     if (this.activeCollectionPath === 'bluray') {
       void this.initDiaryData();
     }
+    if (this.activeCollectionPath === 'games') {
+      void this.initPlatLogData();
+      void this.checkPsnConfig();
+    }
   }
 
   private async initDiaryData() {
     const entries = await this.diaryService.loadEntries();
     this.diaryEntries.set(entries);
     this.diaryLoaded = true;
+  }
+
+  private async initPlatLogData() {
+    const entries = await this.platLogService.loadEntries();
+    this.platLogEntries.set(entries);
+    this.platLogLoaded = true;
+  }
+
+  public setGamesSubTab(tab: 'collection' | 'platlog') {
+    this.gamesSubTab.set(tab);
+    this.platLogSearch = '';
+    this.platLogYearFilter = null;
+    this.platLogSourceFilter = null;
+    this.platLogPartnerFilter = null;
+  }
+
+  public get platLogTotal(): number { return this.platLogEntries().length; }
+
+  public get platLogYears(): string[] {
+    const years = new Set<string>();
+    for (const e of this.platLogEntries()) {
+      const y = e.date.slice(-4);
+      if (/^\d{4}$/.test(y)) years.add(y);
+    }
+    return [...years].sort();
+  }
+
+  public get platLogPartners(): string[] {
+    const partners = new Set<string>();
+    for (const e of this.platLogEntries()) {
+      if (e.coop) {
+        e.coop.split(/[,&]/).map(s => s.trim()).filter(Boolean).forEach(p => partners.add(p));
+      }
+    }
+    return [...partners].sort();
+  }
+
+  public get filteredPlatLogEntries(): PlatEntry[] {
+    let list = [...this.platLogEntries()];
+    const q = this.platLogSearch.trim().toLowerCase();
+    if (q) list = list.filter(e => e.title.toLowerCase().includes(q) || e.coop.toLowerCase().includes(q));
+    if (this.platLogYearFilter) list = list.filter(e => e.date.slice(-4) === this.platLogYearFilter);
+    if (this.platLogSourceFilter) list = list.filter(e => e.source === this.platLogSourceFilter);
+    if (this.platLogPartnerFilter) {
+      const pf = this.platLogPartnerFilter.toLowerCase();
+      list = list.filter(e => e.coop.split(/[,&]/).map(s => s.trim().toLowerCase()).includes(pf));
+    }
+    return list.sort((a, b) => this.platLogSortDir === 'asc' ? a.no - b.no : b.no - a.no);
+  }
+
+  private async checkPsnConfig(): Promise<void> {
+    const client = await this.supabase.getClient();
+    if (!client) return;
+    const userId = await this.supabase.getCurrentUserId();
+    if (!userId) return;
+    const { data } = await client
+      .from('psn_config')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+    this.platLogPsnConnected = !!data;
+  }
+
+  public async syncPsn(): Promise<void> {
+    this.platLogPsnSyncing = true;
+    this.platLogPsnError = '';
+    this.platLogPsnSyncResult = null;
+    try {
+      const client = await this.supabase.getClient();
+      if (!client) { this.platLogPsnError = 'Not connected to Supabase.'; return; }
+      const npsso = this.platLogPsnNpsso.trim();
+      const { data, error } = await client.functions.invoke('psn-sync', {
+        body: npsso ? { npsso } : {},
+      });
+      if (error) { this.platLogPsnError = (error as Error).message ?? 'Sync failed.'; return; }
+      if ((data as any)?.error) { this.platLogPsnError = (data as any).error; return; }
+      const result = data as { new_count: number; total_psn: number; already_synced: number; new_plats: any[] };
+      this.platLogPsnSyncResult = result;
+      this.platLogPsnConnected = true;
+      this.platLogPsnNpsso = '';
+      if (result.new_count > 0) {
+        void this.initPlatLogData();
+      }
+    } catch (err: unknown) {
+      this.platLogPsnError = err instanceof Error ? err.message : 'Sync failed.';
+    } finally {
+      this.platLogPsnSyncing = false;
+    }
+  }
+
+  public openAddPlat() {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    this.platModalDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    this.platModalTitle = '';
+    this.platModalSource = 'PS5';
+    this.platModalCoop = '';
+    this.platModalError = '';
+    this.platModalSaving = false;
+    this.showPlatModal = true;
+  }
+
+  public closePlatModal() { this.showPlatModal = false; }
+
+  public async savePlatEntry(): Promise<void> {
+    this.platModalError = '';
+    const title = this.platModalTitle.trim();
+    if (!title) { this.platModalError = 'Title is required.'; return; }
+    if (!this.platModalDate) { this.platModalError = 'Date is required.'; return; }
+    const [y, m, d] = this.platModalDate.split('-');
+    const formattedDate = `${d}/${m}/${y}`;
+    const nextNo = this.platLogEntries().length > 0 ? Math.max(...this.platLogEntries().map(e => e.no)) + 1 : 1;
+    const newEntry: Omit<PlatEntry, 'id'> = {
+      no: nextNo,
+      date: formattedDate,
+      title,
+      source: this.platModalSource,
+      coop: this.platModalCoop.trim(),
+    };
+    this.platModalSaving = true;
+    const saved = await this.platLogService.addEntry(newEntry);
+    this.platModalSaving = false;
+    if (!saved) { this.platModalError = 'Failed to save. Please try again.'; return; }
+    this.platLogEntries.update(list => [...list, saved]);
+    this.closePlatModal();
+  }
+
+  public confirmDeletePlat(entry: PlatEntry, event: Event) {
+    event.stopPropagation();
+    const target = (event.currentTarget ?? event.target) as HTMLElement | null;
+    const message = `Delete plat #${entry.no} "${entry.title}"? This cannot be undone.`;
+    if (!target) {
+      if (window.confirm(message)) void this.doDeletePlat(entry);
+      return;
+    }
+    this.confirmationService.confirm({
+      target,
+      message,
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Delete',
+      rejectLabel: 'Cancel',
+      acceptButtonStyleClass: 'p-button-danger p-button-sm',
+      rejectButtonStyleClass: 'p-button-text p-button-sm',
+      accept: () => void this.doDeletePlat(entry),
+    });
+  }
+
+  private async doDeletePlat(entry: PlatEntry): Promise<void> {
+    if (!entry.id) return;
+    const ok = await this.platLogService.deleteEntry(entry.id);
+    if (ok) this.platLogEntries.update(list => list.filter(e => e.id !== entry.id));
   }
 
   public openAddDiary() {
