@@ -143,6 +143,12 @@
         <i class="pi pi-eye"></i>
         Unhide ({{ hiddenCount }})
       </button>
+      <button *ngIf="isGameCollection" class="ghost-btn" type="button" title="Backup & sync" (click)="showBackupModal = true">
+        <i class="pi pi-database"></i>
+      </button>
+      <button *ngIf="isGameCollection" class="ghost-btn" type="button" title="Export CSV" (click)="exportGamesCsv()">
+        <i class="pi pi-download"></i>
+      </button>
       <p-button
         [label]="'Add ' + itemLabel"
         icon="pi pi-plus"
@@ -154,6 +160,9 @@
       <p-button label="Add Entry" icon="pi pi-plus" styleClass="add-btn" (onClick)="openAddDiary()"></p-button>
     </div>
     <div class="toolbar-actions" *ngIf="!isReadOnly && isGameCollection && !isWishlist && gamesSubTab() === 'platlog'">
+      <button class="ghost-btn" type="button" (click)="exportPlatsCsv()">
+        <i class="pi pi-download"></i> CSV
+      </button>
       <p-button label="Add Plat" icon="pi pi-plus" styleClass="add-btn" (onClick)="openAddPlat()"></p-button>
     </div>
   </div>
@@ -659,6 +668,41 @@
 
   </ng-container><!-- /platlog -->
 
+  <!-- Bucket chips + brush bar (games collection only) -->
+  <ng-container *ngIf="isGameCollection && !isWishlist && gamesSubTab() === 'collection'">
+
+    <div class="game-brush-bar" *ngIf="activeBrush">
+      <div class="game-brush-info">
+        <i class="pi pi-circle-fill" style="font-size:0.6rem"></i>
+        <span>Brush: <strong>{{ activeBrush }}</strong></span>
+        <span class="game-brush-progress-text">{{ gameProgress.tagged }} / {{ gameProgress.total }}</span>
+      </div>
+      <div class="game-brush-track">
+        <div class="game-brush-fill" [style.width.%]="gameProgress.total > 0 ? (gameProgress.tagged / gameProgress.total * 100) : 0"></div>
+      </div>
+      <button class="game-brush-clear" type="button" title="Deactivate brush" (click)="activeBrush = null">
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+
+    <div class="game-bucket-bar">
+      <button
+        *ngFor="let bucket of gameBuckets"
+        type="button"
+        class="game-bucket-chip"
+        [class.is-active]="activeBrush === bucket.label"
+        [style.background]="activeBrush === bucket.label ? bucket.bg : null"
+        [style.border-color]="activeBrush === bucket.label ? bucket.border : null"
+        [style.color]="activeBrush === bucket.label ? bucket.text : null"
+        (click)="toggleBrush(bucket.label)"
+      >
+        {{ bucket.label }}
+        <span class="game-bucket-count" *ngIf="bucketCount(bucket.label) > 0">{{ bucketCount(bucket.label) }}</span>
+      </button>
+    </div>
+
+  </ng-container><!-- /bucket chips -->
+
   <!-- Column headers (collection view only) -->
   <ng-container *ngIf="(!isBluRayCollection || bluraySubTab() === 'collection') && !(isGameCollection && !isWishlist && gamesSubTab() === 'platlog')">
 
@@ -704,10 +748,13 @@
           [class.is-platinumed]="isGameCollection && movie.platinumed"
           [class.is-dragging]="isGameCollection && draggingIndex === fi"
           [class.drag-over]="isGameCollection && dragOverIndex === fi && draggingIndex !== fi"
-          [attr.draggable]="isGameCollection && !isReadOnly ? 'true' : null"
-          (dragstart)="isGameCollection && onDragStart($event, fi)"
-          (dragover)="isGameCollection && onDragOver($event, fi)"
-          (drop)="isGameCollection && onDrop($event, fi)"
+          [class.brush-tagged]="isGameCollection && activeBrush && (movie.tags ?? []).includes(activeBrush)"
+          [class.brush-mode]="isGameCollection && !!activeBrush"
+          [attr.draggable]="isGameCollection && !isReadOnly && !activeBrush ? 'true' : null"
+          (click)="isGameCollection && activeBrush && !isReadOnly ? handleGameCardBrushClick(movie, $event) : null"
+          (dragstart)="isGameCollection && !activeBrush && onDragStart($event, fi)"
+          (dragover)="isGameCollection && !activeBrush && onDragOver($event, fi)"
+          (drop)="isGameCollection && !activeBrush && onDrop($event, fi)"
           (dragend)="onDragEnd()"
         >
           <div class="item-pos">
@@ -741,6 +788,7 @@
                 (movie.tags?.length ?? 0) > 0 ||
                 movie.platform ||
                 movie.format ||
+                (isGameCollection && (movie.difficulty != null || movie.time != null || (movie.dlcs?.length ?? 0) > 0 || (movie.coopPartners?.length ?? 0) > 0)) ||
                 (isBookCollection && (
                   (movie.bookCategories?.length ?? 0) > 0 ||
                   (movie.sourceLists?.length ?? 0) > 0 ||
@@ -762,6 +810,27 @@
               <span class="chip chip-platform" *ngIf="movie.platform">{{ movie.platform }}</span>
               <span class="chip chip-disc" *ngIf="movie.format === 'disc'">Disc</span>
               <span class="chip chip-digital" *ngIf="movie.format === 'digital'">Digital</span>
+              <!-- Game tracker chips -->
+              <ng-container *ngIf="isGameCollection">
+                <span class="chip chip-diff"
+                  *ngIf="movie.difficulty != null"
+                  [style.background]="diffColor(movie.difficulty).bg"
+                  [style.color]="diffColor(movie.difficulty).text"
+                  [style.border-color]="diffColor(movie.difficulty).border"
+                >D:{{ movie.difficulty }}/10</span>
+                <span class="chip chip-time"
+                  *ngIf="movie.time != null"
+                  [style.background]="timeColor(movie.time).bg"
+                  [style.color]="timeColor(movie.time).text"
+                  [style.border-color]="timeColor(movie.time).border"
+                >{{ movie.time }}h</span>
+                <span class="chip chip-dlc" *ngIf="movie.dlcs?.length">
+                  {{ ownedDlcCount(movie) }}/{{ movie.dlcs!.length }} DLC
+                </span>
+                <span class="chip chip-coop" *ngIf="movie.coopPartners?.length">
+                  With {{ movie.coopPartners!.join(', ') }}
+                </span>
+              </ng-container>
             </div>
             <p *ngIf="movie.notes" class="item-note">{{ movie.notes }}</p>
           </div>
@@ -1025,6 +1094,33 @@
     </div>
   </div>
 
+  <!-- Backup & Sync Modal -->
+  <div class="modal-backdrop" *ngIf="showBackupModal" (click)="showBackupModal = false">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Backup &amp; Sync</h2>
+        <button class="modal-close" (click)="showBackupModal = false"><i class="pi pi-times"></i></button>
+      </div>
+      <div class="form-group" style="margin-top:22px">
+        <label>Export</label>
+        <button type="button" class="btn btn-ghost" style="width:100%" (click)="exportGamesBackup()">
+          <i class="pi pi-download"></i> Download JSON backup
+        </button>
+      </div>
+      <div class="form-group">
+        <label>Import JSON</label>
+        <textarea rows="6" [(ngModel)]="backupImportText" placeholder="Paste backup JSON here… (this will replace all game data)"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" (click)="showBackupModal = false">Cancel</button>
+        <button class="btn btn-primary" (click)="importGamesBackup()" [disabled]="!backupImportText.trim()">
+          Import &amp; Replace
+        </button>
+      </div>
+      <div class="error-banner" *ngIf="backupImportError">{{ backupImportError }}</div>
+    </div>
+  </div>
+
   <!-- Add/Edit Modal -->
   <div class="modal-backdrop" *ngIf="showModal" (click)="showModal = false; colorPickerTag = null">
     <div class="modal" (click)="$event.stopPropagation()">
@@ -1191,6 +1287,61 @@
             <span>Platinumed</span>
           </label>
         </div>
+        <div class="form-group">
+          <label>Difficulty (1–10)</label>
+          <div class="diff-btns">
+            <button
+              *ngFor="let d of diffLevels"
+              type="button"
+              class="diff-btn"
+              [class.active]="modalDifficulty === d"
+              [style.background]="modalDifficulty === d ? diffColor(d).bg : null"
+              [style.border-color]="modalDifficulty === d ? diffColor(d).border : null"
+              [style.color]="modalDifficulty === d ? diffColor(d).text : null"
+              (click)="modalDifficulty = modalDifficulty === d ? null : d"
+            >{{ d }}</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Time (hours)</label>
+          <input type="number" min="0" step="1" [(ngModel)]="modalTime" placeholder="e.g. 20" />
+        </div>
+        <div class="form-group">
+          <label>Co-op Partners</label>
+          <div class="format-btns">
+            <button
+              *ngFor="let p of gameCoopPartners"
+              type="button"
+              class="format-btn"
+              [class.active]="modalCoopPartners.includes(p)"
+              (click)="toggleModalCoopPartner(p)"
+            >{{ p }}</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="checkbox-row">
+            <input type="checkbox" [(ngModel)]="modalDlc" />
+            <span>Has DLC</span>
+          </label>
+        </div>
+        <ng-container *ngIf="modalDlc">
+          <div class="form-group">
+            <label>DLC Entries</label>
+            <div class="dlc-entries" *ngIf="modalDlcs.length > 0">
+              <div class="dlc-entry" *ngFor="let dlc of modalDlcs; let di = index">
+                <label class="checkbox-row dlc-entry-label" (click)="toggleModalDlcOwned(di)">
+                  <input type="checkbox" [checked]="dlc.owned" (click)="$event.stopPropagation(); toggleModalDlcOwned(di)" />
+                  <span>{{ dlc.name }}</span>
+                </label>
+                <button type="button" class="icon-btn" (click)="removeModalDlc(di)"><i class="pi pi-times"></i></button>
+              </div>
+            </div>
+            <div class="dlc-add-row">
+              <input type="text" [(ngModel)]="modalNewDlcName" placeholder="DLC name…" (keyup.enter)="addModalDlc()" />
+              <button type="button" class="btn btn-ghost dlc-add-btn" (click)="addModalDlc()">Add</button>
+            </div>
+          </div>
+        </ng-container>
         <div class="form-group">
           <label>Notes</label>
           <textarea rows="4" [(ngModel)]="modalMovie.notes" placeholder="Notes…"></textarea>

@@ -21,6 +21,12 @@ export interface Movie {
   bookCategories?: string[];
   sourceLists?: string[];
   importFlags?: string[];
+  // Game tracker fields
+  difficulty?: number | null;
+  time?: number | null;
+  dlc?: boolean;
+  dlcs?: Array<{ name: string; owned: boolean; difficulty?: number | null; time?: number | null }>;
+  coopPartners?: string[];
 }
 
 export const INITIAL_MOVIES: Omit<Movie, 'notes'>[] = [

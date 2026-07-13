@@ -25,6 +25,20 @@ type SortField = 'id' | 'title';
 type SortDir = 'asc' | 'desc';
 type TagSummary = { tag: string; count: number; color: TagColor | null };
 
+interface BucketDef { label: string; bg: string; border: string; text: string; }
+const GAME_BUCKETS: BucketDef[] = [
+  { label: 'Backlog',         bg: 'rgba(99,102,241,0.12)',   border: 'rgba(99,102,241,0.45)',   text: '#818cf8' },
+  { label: 'PS3',             bg: 'rgba(107,114,128,0.12)',  border: 'rgba(107,114,128,0.45)',  text: '#9ca3af' },
+  { label: 'Soon',            bg: 'rgba(245,158,11,0.12)',   border: 'rgba(245,158,11,0.45)',   text: '#fbbf24' },
+  { label: 'Horror Survival', bg: 'rgba(220,38,38,0.12)',    border: 'rgba(220,38,38,0.45)',    text: '#f87171' },
+  { label: 'To Do',           bg: 'rgba(59,130,246,0.12)',   border: 'rgba(59,130,246,0.45)',   text: '#60a5fa' },
+  { label: 'Co-Op',           bg: 'rgba(139,92,246,0.12)',   border: 'rgba(139,92,246,0.45)',   text: '#a78bfa' },
+  { label: 'Upcoming',        bg: 'rgba(16,185,129,0.12)',   border: 'rgba(16,185,129,0.45)',   text: '#34d399' },
+  { label: 'Easy Plats',      bg: 'rgba(34,197,94,0.12)',    border: 'rgba(34,197,94,0.45)',    text: '#4ade80' },
+  { label: 'Unlikely',        bg: 'rgba(148,163,184,0.12)',  border: 'rgba(148,163,184,0.45)',  text: '#cbd5e1' },
+];
+const GAME_COOP_PARTNERS = ['Cal', 'Nico', 'Soph', 'Drizzo', 'Fin'];
+
 @Component({
   selector: 'app-collection',
   standalone: true,
@@ -156,6 +170,25 @@ export class CollectionComponent implements OnInit {
   public cdModalItem: Partial<CdAlbum & CdCompilation & CdWishlistItem> = {};
   public cdModalTags = '';
   public cdModalRating: number | null = null;
+
+  // ── Game tracker ───────────────────────────────────────────
+  public readonly gameBuckets = GAME_BUCKETS;
+  public readonly gameCoopPartners = GAME_COOP_PARTNERS;
+  public readonly diffLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  public activeBrush: string | null = null;
+
+  // Game edit modal extras
+  public modalDifficulty: number | null = null;
+  public modalTime: number | null = null;
+  public modalDlc = false;
+  public modalDlcs: Array<{ name: string; owned: boolean; difficulty: number | null; time: number | null }> = [];
+  public modalCoopPartners: string[] = [];
+  public modalNewDlcName = '';
+
+  // Backup & sync
+  public showBackupModal = false;
+  public backupImportText = '';
+  public backupImportError = '';
 
   private readonly auth = inject(AuthService);
   private readonly authRoles = inject(AuthRoleService);
@@ -624,6 +657,12 @@ export class CollectionComponent implements OnInit {
     this.editingMovieRef = null;
     this.isEditing = false;
     this.colorPickerTag = null;
+    this.modalDifficulty = null;
+    this.modalTime = null;
+    this.modalDlc = false;
+    this.modalDlcs = [];
+    this.modalCoopPartners = [];
+    this.modalNewDlcName = '';
     this.showModal = true;
   }
 
@@ -686,6 +725,12 @@ export class CollectionComponent implements OnInit {
     this.editingMovieRef = movie;
     this.isEditing = true;
     this.colorPickerTag = null;
+    this.modalDifficulty = movie.difficulty ?? null;
+    this.modalTime = movie.time ?? null;
+    this.modalDlc = !!movie.dlc;
+    this.modalDlcs = (movie.dlcs ?? []).map(d => ({ ...d, difficulty: d.difficulty ?? null, time: d.time ?? null }));
+    this.modalCoopPartners = [...(movie.coopPartners ?? [])];
+    this.modalNewDlcName = '';
     this.showModal = true;
   }
 
@@ -1222,6 +1267,11 @@ export class CollectionComponent implements OnInit {
         format: this.normalizeFormat(this.modalMovie.format),
         platinumed: !!this.modalMovie.platinumed,
         tags: this.parseTags(this.modalTags),
+        difficulty: this.modalDifficulty,
+        time: this.modalTime,
+        dlc: this.modalDlc,
+        dlcs: [...this.modalDlcs],
+        coopPartners: [...this.modalCoopPartners],
       };
     }
 
@@ -1298,6 +1348,16 @@ export class CollectionComponent implements OnInit {
       platform: this.normalizeText(movie.platform),
       format: this.normalizeFormat(movie.format),
       platinumed: !!movie.platinumed,
+      difficulty: typeof movie.difficulty === 'number' ? movie.difficulty : null,
+      time: typeof movie.time === 'number' ? movie.time : null,
+      dlc: !!movie.dlc,
+      dlcs: Array.isArray(movie.dlcs) ? movie.dlcs.map(d => ({
+        name: String(d.name ?? ''),
+        owned: !!d.owned,
+        difficulty: typeof d.difficulty === 'number' ? d.difficulty : null,
+        time: typeof d.time === 'number' ? d.time : null,
+      })) : [],
+      coopPartners: Array.isArray(movie.coopPartners) ? movie.coopPartners.filter(p => typeof p === 'string') : [],
     }));
   }
 
@@ -1305,5 +1365,122 @@ export class CollectionComponent implements OnInit {
     return original.length !== normalized.length || original.some((movie, index) =>
       movie.id !== normalized[index]?.id
     );
+  }
+
+  // ── Game tracker — brush tagging ────────────────────────
+  public toggleBrush(label: string) {
+    this.activeBrush = this.activeBrush === label ? null : label;
+  }
+
+  public handleGameCardBrushClick(movie: Movie, event: Event) {
+    if (!this.activeBrush || this.isReadOnly) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.item-actions')) return;
+    event.stopPropagation();
+    const tags = [...(movie.tags ?? [])];
+    const idx = tags.indexOf(this.activeBrush);
+    if (idx >= 0) tags.splice(idx, 1); else tags.push(this.activeBrush);
+    this.movies.update(list => list.map(m => m.id === movie.id ? { ...m, tags } : m));
+    this.save();
+  }
+
+  public get gameProgress(): { tagged: number; total: number } {
+    if (!this.activeBrush) return { tagged: 0, total: 0 };
+    const all = this.movies();
+    return { tagged: all.filter(m => (m.tags ?? []).includes(this.activeBrush!)).length, total: all.length };
+  }
+
+  public bucketCount(label: string): number {
+    return this.movies().filter(m => (m.tags ?? []).includes(label)).length;
+  }
+
+  // ── Game tracker — color helpers ────────────────────────
+  public diffColor(d: number | null): { bg: string; text: string; border: string } {
+    if (d == null) return { bg: 'rgba(255,255,255,0.05)', text: '#7a7b9a', border: 'rgba(255,255,255,0.1)' };
+    if (d <= 3) return { bg: 'rgba(34,197,94,0.12)',   text: '#4ade80', border: 'rgba(34,197,94,0.4)'  };
+    if (d <= 5) return { bg: 'rgba(234,179,8,0.12)',   text: '#fbbf24', border: 'rgba(234,179,8,0.4)'  };
+    if (d <= 7) return { bg: 'rgba(249,115,22,0.12)',  text: '#fb923c', border: 'rgba(249,115,22,0.4)' };
+    return              { bg: 'rgba(239,68,68,0.12)',   text: '#f87171', border: 'rgba(239,68,68,0.4)'  };
+  }
+
+  public timeColor(h: number | null): { bg: string; text: string; border: string } {
+    if (h == null) return { bg: 'rgba(255,255,255,0.05)', text: '#7a7b9a', border: 'rgba(255,255,255,0.1)' };
+    if (h <= 15) return { bg: 'rgba(34,197,94,0.12)',  text: '#4ade80', border: 'rgba(34,197,94,0.4)'  };
+    if (h <= 25) return { bg: 'rgba(234,179,8,0.12)',  text: '#fbbf24', border: 'rgba(234,179,8,0.4)'  };
+    if (h <= 35) return { bg: 'rgba(249,115,22,0.12)', text: '#fb923c', border: 'rgba(249,115,22,0.4)' };
+    return              { bg: 'rgba(239,68,68,0.12)',  text: '#f87171', border: 'rgba(239,68,68,0.4)'  };
+  }
+
+  public ownedDlcCount(movie: Movie): number {
+    return (movie.dlcs ?? []).filter(d => d.owned).length;
+  }
+
+  // ── Game tracker — modal DLC / co-op helpers ────────────
+  public toggleModalCoopPartner(partner: string) {
+    const idx = this.modalCoopPartners.indexOf(partner);
+    if (idx >= 0) this.modalCoopPartners = this.modalCoopPartners.filter(p => p !== partner);
+    else this.modalCoopPartners = [...this.modalCoopPartners, partner];
+  }
+
+  public addModalDlc() {
+    const name = this.modalNewDlcName.trim();
+    if (!name) return;
+    this.modalDlcs = [...this.modalDlcs, { name, owned: false, difficulty: null, time: null }];
+    this.modalNewDlcName = '';
+  }
+
+  public removeModalDlc(index: number) {
+    this.modalDlcs = this.modalDlcs.filter((_, i) => i !== index);
+  }
+
+  public toggleModalDlcOwned(index: number) {
+    this.modalDlcs = this.modalDlcs.map((d, i) => i === index ? { ...d, owned: !d.owned } : d);
+  }
+
+  // ── Export helpers ───────────────────────────────────────
+  public exportPlatsCsv() {
+    const rows = [['#', 'Date', 'Title', 'Source', 'Co-op']];
+    for (const e of this.filteredPlatLogEntries) rows.push([String(e.no), e.date, e.title, e.source, e.coop]);
+    this.downloadFile('plat-log.csv', rows.map(r => r.map(c => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
+  }
+
+  public exportGamesCsv() {
+    const rows = [['#', 'Title', 'Platform', 'Format', 'Platinumed', 'Difficulty', 'Time (h)', 'Buckets', 'Co-op', 'Notes']];
+    for (const g of this.filtered) {
+      const buckets = (g.tags ?? []).filter(t => GAME_BUCKETS.some(b => b.label === t)).join('; ');
+      const coop = (g.coopPartners ?? []).join(', ');
+      rows.push([String(g.id), g.title, g.platform ?? '', g.format ?? '', g.platinumed ? 'Yes' : 'No',
+        g.difficulty != null ? String(g.difficulty) : '', g.time != null ? String(g.time) : '', buckets, coop, g.notes ?? '']);
+    }
+    this.downloadFile('games.csv', rows.map(r => r.map(c => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
+  }
+
+  private downloadFile(filename: string, content: string, mimeType: string) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Backup & sync ────────────────────────────────────────
+  public exportGamesBackup() {
+    this.downloadFile('games-backup.json', JSON.stringify({ version: 1, games: this.movies() }, null, 2), 'application/json');
+  }
+
+  public importGamesBackup() {
+    this.backupImportError = '';
+    try {
+      const parsed = JSON.parse(this.backupImportText);
+      const games = Array.isArray(parsed.games) ? parsed.games : Array.isArray(parsed) ? parsed : null;
+      if (!games) { this.backupImportError = 'Invalid format — expected { games: [...] }'; return; }
+      const validated = games.filter((g: any) => g && typeof g.title === 'string');
+      this.movies.set(this.normalizeGameIds(validated));
+      this.save();
+      this.backupImportText = '';
+      this.showBackupModal = false;
+    } catch {
+      this.backupImportError = 'Invalid JSON. Please check the format.';
+    }
   }
 }
