@@ -85,31 +85,15 @@ Deno.serve(async (request) => {
       }
     }
 
-    // Fetch all PSN platinums
+    // Fetch all PSN platinums — PSN is the source of truth, replace everything
     const psnPlats = await fetchAllPlatinums(accessToken);
+    psnPlats.sort((a, b) => a.earnedAt.localeCompare(b.earnedAt));
 
-    // Load existing plat_log entries for dedup
-    const { data: existing } = await svc
-      .from('plat_log')
-      .select('no, title, source')
-      .eq('user_id', userId);
+    await svc.from('plat_log').delete().eq('user_id', userId);
 
-    const existingKeys = new Set(
-      (existing ?? []).map(p => `${normalizeTitle(p.title)}|${p.source}`)
-    );
-
-    const newPlats = psnPlats.filter(p => {
-      const src = normalizePlatform(p.platform);
-      return !existingKeys.has(`${normalizeTitle(p.title)}|${src}`);
-    });
-
-    newPlats.sort((a, b) => a.earnedAt.localeCompare(b.earnedAt));
-
-    const maxNo = (existing ?? []).reduce((acc, p) => Math.max(acc, p.no ?? 0), 0);
-    let nextNo = maxNo + 1;
-
+    let nextNo = 1;
     const inserted: unknown[] = [];
-    for (const plat of newPlats) {
+    for (const plat of psnPlats) {
       const { data: row } = await svc.from('plat_log').insert({
         user_id: userId,
         no: nextNo++,
@@ -121,13 +105,7 @@ Deno.serve(async (request) => {
       if (row) inserted.push(row);
     }
 
-    return json({
-      ok: true,
-      new_plats: inserted,
-      new_count: inserted.length,
-      total_psn: psnPlats.length,
-      already_synced: psnPlats.length - newPlats.length,
-    });
+    return json({ ok: true, total: inserted.length });
 
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'PSN sync failed.';
@@ -196,15 +174,6 @@ function normalizePlatform(platform: string): 'PS3' | 'PS4' | 'PS5' {
   return 'PS3';
 }
 
-function normalizeTitle(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[®™©]/g, '')
-    .replace(/['']/g, "'")
-    .replace(/[""]/g, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 function isoToDDMMYYYY(iso: string): string {
   const d = new Date(iso);

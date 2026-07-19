@@ -1979,133 +1979,318 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 // ─────────────────────────────────────────────────────────
 // Game tracker — bucket chips
 // ─────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────
+// Game tracker — progress bar
+// ─────────────────────────────────────────────────────────
+.game-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.game-progress-label {
+  font-size: 0.75rem;
+  color: $text-lo;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.game-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: $accent;
+  transition: width 0.3s;
+}
+
+// ─────────────────────────────────────────────────────────
+// Game tracker — bucket bar
+// ─────────────────────────────────────────────────────────
+.game-bucket-hint {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: $text-lo;
+  margin: 0 0 8px;
+}
+
 .game-bucket-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  padding: 10px 0 14px;
-  border-bottom: 1px solid $border;
-  margin-bottom: 4px;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .game-bucket-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 11px;
-  border: 1px solid $border-mid;
-  border-radius: 6px;
-  background: transparent;
-  color: $text-lo;
+  padding: 6px 12px;
+  border: 1px solid;
+  border-radius: 8px;
   font: inherit;
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   letter-spacing: 0.02em;
-  transition: all 0.14s;
+  transition: opacity 0.13s, box-shadow 0.13s;
 
-  &:hover {
-    border-color: #2e2e50;
-    color: $text-mid;
-    background: $raised;
-  }
-
-  &.is-active {
-    font-weight: 800;
-  }
+  &:hover { opacity: 0.85; }
+  &.is-active { box-shadow: 0 0 0 2px rgba(255,255,255,0.15); }
 }
 
 .game-bucket-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  font-size: 0.62rem;
+  opacity: 0.7;
+  font-size: 0.68rem;
   font-weight: 800;
 }
 
-// ─────────────────────────────────────────────────────────
-// Game tracker — brush bar
-// ─────────────────────────────────────────────────────────
-.game-brush-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  background: rgba($accent, 0.06);
-  border: 1px solid rgba($accent, 0.22);
-  border-radius: 8px;
-}
-
-.game-brush-info {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-shrink: 0;
-  color: #818cf8;
+.game-brush-text {
   font-size: 0.78rem;
-  font-weight: 600;
-
-  .pi { opacity: 0.7; }
-  strong { color: $text-hi; }
-}
-
-.game-brush-progress-text {
   color: $text-lo;
+  margin: 6px 0 10px;
+
+  strong { font-weight: 700; }
+}
+
+// ─────────────────────────────────────────────────────────
+// Game tracker — controls row
+// ─────────────────────────────────────────────────────────
+.game-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 14px;
+  border-bottom: 1px solid $border;
+  margin-bottom: 16px;
+}
+
+.game-sort-select {
+  padding: 6px 10px;
+  background: $raised;
+  border: 1px solid $border;
+  border-radius: 8px;
+  color: $text-mid;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  outline: none;
+  &:focus { border-color: $accent; }
+}
+
+.game-coop-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.game-coop-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: $text-lo;
+  margin-right: 2px;
+}
+
+.game-coop-chip {
+  padding: 4px 10px;
+  border: 1px solid $border-mid;
+  border-radius: 999px;
+  background: transparent;
+  color: $text-lo;
+  font: inherit;
   font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.12s;
+
+  &:hover { border-color: $accent; color: $text-mid; }
+
+  &.is-active {
+    background: $accent;
+    border-color: $accent;
+    color: #fff;
+  }
+}
+
+.game-coop-clear {
+  font-size: 0.72rem;
+  color: $text-lo;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+  &:hover { color: $text-hi; }
+}
+
+// ─────────────────────────────────────────────────────────
+// Game tracker — section grouping
+// ─────────────────────────────────────────────────────────
+.game-section {
+  margin-bottom: 24px;
+}
+
+.game-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.game-section-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.game-section-name {
+  font-size: 0.82rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  color: $text-hi;
 }
 
-.game-brush-track {
+.game-section-count {
+  font-size: 0.78rem;
+  color: $text-lo;
+  font-weight: 400;
+}
+
+// ─────────────────────────────────────────────────────────
+// Game tracker — card grid
+// ─────────────────────────────────────────────────────────
+.game-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+
+  @media (max-width: 900px) { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 560px) { grid-template-columns: 1fr; }
+}
+
+.game-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid $border;
+  border-radius: 10px;
+  background: $raised;
+  transition: border-color 0.12s;
+
+  &.brush-mode { cursor: pointer; &:hover { border-color: $border-mid; } }
+  &.brush-tagged { border-color: $accent; background: rgba($accent, 0.05); }
+}
+
+.game-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.game-card-title {
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: $text-hi;
   flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
+  min-width: 0;
 }
 
-.game-brush-fill {
-  height: 100%;
-  border-radius: 2px;
-  background: $accent;
-  transition: width 0.25s;
+.game-card-top-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.game-brush-clear {
+.game-card-check {
+  font-size: 0.7rem;
+  color: $text-lo;
+  margin-top: 1px;
+}
+
+.game-card-edit-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 22px;
   height: 22px;
-  flex-shrink: 0;
+  background: none;
   border: none;
-  border-radius: 4px;
-  background: transparent;
   color: $text-lo;
   cursor: pointer;
-  font-size: 0.68rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
   transition: color 0.12s, background 0.12s;
 
-  &:hover { color: #f87171; background: rgba(239, 68, 68, 0.08); }
+  &:hover { color: #a78bfa; background: rgba(139,92,246,0.1); }
+}
+
+.game-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.game-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #0a0a0a;
+  cursor: pointer;
+  transition: opacity 0.12s;
+
+  &:hover { opacity: 0.8; }
+
+  .pi { font-size: 0.6rem; }
+}
+
+.game-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.game-card-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.75rem;
+  color: $text-lo;
+  line-height: 1.4;
+  white-space: pre-wrap;
+
+  .pi { font-size: 0.72rem; color: $border-mid; flex-shrink: 0; margin-top: 1px; }
 }
 
 // ─────────────────────────────────────────────────────────
-// Game tracker — brush-mode card states
+// Game tracker — brush-mode card states (legacy list)
 // ─────────────────────────────────────────────────────────
-.item-row.brush-mode {
-  cursor: pointer;
-}
+.item-row.brush-mode { cursor: pointer; }
 
 .item-row.brush-tagged {
   border-left-color: $accent !important;
   background: rgba($accent, 0.04);
-
   &:hover { background: rgba($accent, 0.08); }
 }
 

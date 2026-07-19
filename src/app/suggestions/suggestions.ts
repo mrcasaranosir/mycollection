@@ -40,6 +40,7 @@ export class SuggestionsComponent implements OnInit {
   public messageDrafts: Record<string, string> = {};
   public savingStatusIds = new Set<string>();
   public savingMessageIds = new Set<string>();
+  public deletingIds = new Set<string>();
   public messagesBySuggestionId: Record<string, SuggestionMessage[]> = {};
 
   private readonly router = inject(Router);
@@ -229,6 +230,25 @@ export class SuggestionsComponent implements OnInit {
     } finally {
       this.syncView(() => {
         this.savingMessageIds = this.removeSavingId(this.savingMessageIds, suggestion.id);
+      });
+    }
+  }
+
+  public async deleteSuggestion(suggestion: FeatureSuggestion) {
+    if (!confirm(`Delete "${suggestion.title}"? This cannot be undone.`)) return;
+
+    this.deletingIds = new Set(this.deletingIds).add(suggestion.id);
+    this.syncView(() => { this.error = ''; this.success = ''; });
+    try {
+      await this.suggestionService.delete(suggestion.id);
+      this.syncView(() => { this.success = 'Suggestion deleted.'; });
+      await this.refresh();
+    } catch (err) {
+      console.error('Failed to delete suggestion', err);
+      this.syncView(() => { this.error = err instanceof Error ? err.message : 'Failed to delete suggestion.'; });
+    } finally {
+      this.syncView(() => {
+        this.deletingIds = this.removeSavingId(this.deletingIds, suggestion.id);
       });
     }
   }

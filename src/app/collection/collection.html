@@ -655,56 +655,156 @@
 
       <!-- Result -->
       <div class="psn-result" *ngIf="platLogPsnSyncResult">
-        <ng-container *ngIf="platLogPsnSyncResult.new_count > 0">
-          <i class="pi pi-trophy"></i>
-          <strong>{{ platLogPsnSyncResult.new_count }} new plat{{ platLogPsnSyncResult.new_count === 1 ? '' : 's' }}</strong> added
-          ({{ platLogPsnSyncResult.already_synced }} already synced, {{ platLogPsnSyncResult.total_psn }} total on PSN)
-        </ng-container>
-        <ng-container *ngIf="platLogPsnSyncResult.new_count === 0">
-          <i class="pi pi-check"></i> Up to date — {{ platLogPsnSyncResult.total_psn }} plat{{ platLogPsnSyncResult.total_psn === 1 ? '' : 's' }} on PSN, all already logged.
-        </ng-container>
+        <i class="pi pi-check"></i>
+        Synced <strong>{{ platLogPsnSyncResult.total }} plat{{ platLogPsnSyncResult.total === 1 ? '' : 's' }}</strong> from PSN
       </div>
     </div>
 
   </ng-container><!-- /platlog -->
 
-  <!-- Bucket chips + brush bar (games collection only) -->
+  <!-- Games card grid (collection only) -->
   <ng-container *ngIf="isGameCollection && !isWishlist && gamesSubTab() === 'collection'">
 
-    <div class="game-brush-bar" *ngIf="activeBrush">
-      <div class="game-brush-info">
-        <i class="pi pi-circle-fill" style="font-size:0.6rem"></i>
-        <span>Brush: <strong>{{ activeBrush }}</strong></span>
-        <span class="game-brush-progress-text">{{ gameProgress.tagged }} / {{ gameProgress.total }}</span>
+    <!-- Progress bar -->
+    <div class="game-progress-row">
+      <span class="game-progress-label">{{ gameTotalProgress.tagged }} / {{ gameTotalProgress.total }} tagged</span>
+      <div class="game-progress-track">
+        <div class="game-progress-fill" [style.width.%]="gameTotalProgress.total > 0 ? (gameTotalProgress.tagged / gameTotalProgress.total * 100) : 0"></div>
       </div>
-      <div class="game-brush-track">
-        <div class="game-brush-fill" [style.width.%]="gameProgress.total > 0 ? (gameProgress.tagged / gameProgress.total * 100) : 0"></div>
-      </div>
-      <button class="game-brush-clear" type="button" title="Deactivate brush" (click)="activeBrush = null">
-        <i class="pi pi-times"></i>
-      </button>
     </div>
 
+    <!-- Bucket bar -->
+    <p class="game-bucket-hint">Tap a bucket to pick it up, then tap games to tag them</p>
     <div class="game-bucket-bar">
       <button
         *ngFor="let bucket of gameBuckets"
         type="button"
         class="game-bucket-chip"
         [class.is-active]="activeBrush === bucket.label"
-        [style.background]="activeBrush === bucket.label ? bucket.bg : null"
-        [style.border-color]="activeBrush === bucket.label ? bucket.border : null"
-        [style.color]="activeBrush === bucket.label ? bucket.text : null"
+        [style.background]="activeBrush === bucket.label ? bucket.bg : 'transparent'"
+        [style.border-color]="bucket.border"
+        [style.color]="activeBrush === bucket.label ? '#0a0a0a' : bucket.bg"
         (click)="toggleBrush(bucket.label)"
       >
         {{ bucket.label }}
-        <span class="game-bucket-count" *ngIf="bucketCount(bucket.label) > 0">{{ bucketCount(bucket.label) }}</span>
+        <span class="game-bucket-count">{{ bucketCount(bucket.label) }}</span>
       </button>
     </div>
+    <p class="game-brush-text" *ngIf="activeBrush">
+      Brushing <strong [style.color]="getBucketBg(activeBrush)">{{ activeBrush }}</strong>.
+      Tap a game to add or remove it. Tap the bucket again to put the brush down.
+    </p>
 
-  </ng-container><!-- /bucket chips -->
+    <!-- Controls: sort + co-op filter -->
+    <div class="game-controls-row">
+      <select class="game-sort-select" [(ngModel)]="gameSortMode">
+        <option value="tag">Sort: by first tag</option>
+        <option value="alpha">Sort: A to Z</option>
+      </select>
+      <div class="game-coop-filter-row" *ngIf="gameCoopPartners.length > 0">
+        <span class="game-coop-label">Playing with</span>
+        <button *ngFor="let p of gameCoopPartners" type="button" class="game-coop-chip"
+          [class.is-active]="gameCoopFilter === p"
+          (click)="gameCoopFilter = gameCoopFilter === p ? null : p">{{ p }}</button>
+        <button *ngIf="gameCoopFilter" type="button" class="game-coop-clear" (click)="gameCoopFilter = null">clear</button>
+      </div>
+    </div>
+
+    <!-- Grouped by first tag -->
+    <ng-container *ngIf="gameSortMode === 'tag'">
+      <div class="empty-state" *ngIf="gameGrouped.length === 0">
+        <i class="pi pi-inbox"></i><span>No games match this view.</span>
+      </div>
+      <div *ngFor="let section of gameGrouped" class="game-section">
+        <div class="game-section-header">
+          <span class="game-section-dot" [style.background]="section.bg"></span>
+          <span class="game-section-name">{{ section.label }}</span>
+          <span class="game-section-count">{{ section.games.length }}</span>
+        </div>
+        <div class="game-card-grid">
+          <div *ngFor="let movie of section.games; trackBy: trackById" class="game-card"
+            [class.brush-mode]="!!activeBrush"
+            [class.brush-tagged]="activeBrush && (movie.tags ?? []).includes(activeBrush)"
+            (click)="activeBrush && !isReadOnly ? handleGameCardBrushClick(movie, $event) : null">
+            <div class="game-card-top">
+              <span class="game-card-title">{{ movie.title }}</span>
+              <div class="game-card-top-right">
+                <i class="pi pi-check game-card-check" *ngIf="(movie.tags ?? []).length > 0"></i>
+                <button type="button" class="game-card-edit-btn" title="Edit"
+                  (click)="$event.stopPropagation(); openEdit(movie)"><i class="pi pi-pencil"></i></button>
+              </div>
+            </div>
+            <div class="game-card-tags" *ngIf="(movie.tags ?? []).length > 0">
+              <button *ngFor="let tag of movie.tags" type="button" class="game-tag-chip"
+                [style.background]="getBucketBg(tag)"
+                (click)="$event.stopPropagation(); removeTagFromCard(movie, tag)">
+                {{ tag }} <i class="pi pi-times"></i>
+              </button>
+            </div>
+            <div class="game-card-chips" *ngIf="hasGameChips(movie)">
+              <span class="chip chip-diff" *ngIf="movie.difficulty != null"
+                [style.background]="diffColor(movie.difficulty).bg"
+                [style.color]="diffColor(movie.difficulty).text"
+                [style.border-color]="diffColor(movie.difficulty).border">Diff {{ movie.difficulty }}</span>
+              <span class="chip chip-time" *ngIf="movie.time != null"
+                [style.background]="timeColor(movie.time).bg"
+                [style.color]="timeColor(movie.time).text"
+                [style.border-color]="timeColor(movie.time).border">{{ movie.time }}h</span>
+              <span class="chip chip-dlc" *ngIf="movie.dlcs?.length">{{ ownedDlcCount(movie) }}/{{ movie.dlcs!.length }} DLC</span>
+              <span class="chip chip-coop" *ngIf="movie.coopPartners?.length">With {{ movie.coopPartners!.join(', ') }}</span>
+            </div>
+            <p class="game-card-note" *ngIf="movie.notes"><i class="pi pi-file-edit"></i> {{ movie.notes }}</p>
+          </div>
+        </div>
+      </div>
+    </ng-container>
+
+    <!-- Flat A-Z -->
+    <ng-container *ngIf="gameSortMode === 'alpha'">
+      <div class="empty-state" *ngIf="gameAlphaSorted.length === 0">
+        <i class="pi pi-inbox"></i><span>No games match this view.</span>
+      </div>
+      <div class="game-card-grid" *ngIf="gameAlphaSorted.length > 0">
+        <div *ngFor="let movie of gameAlphaSorted; trackBy: trackById" class="game-card"
+          [class.brush-mode]="!!activeBrush"
+          [class.brush-tagged]="activeBrush && (movie.tags ?? []).includes(activeBrush)"
+          (click)="activeBrush && !isReadOnly ? handleGameCardBrushClick(movie, $event) : null">
+          <div class="game-card-top">
+            <span class="game-card-title">{{ movie.title }}</span>
+            <div class="game-card-top-right">
+              <i class="pi pi-check game-card-check" *ngIf="(movie.tags ?? []).length > 0"></i>
+              <button type="button" class="game-card-edit-btn" title="Edit"
+                (click)="$event.stopPropagation(); openEdit(movie)"><i class="pi pi-pencil"></i></button>
+            </div>
+          </div>
+          <div class="game-card-tags" *ngIf="(movie.tags ?? []).length > 0">
+            <button *ngFor="let tag of movie.tags" type="button" class="game-tag-chip"
+              [style.background]="getBucketBg(tag)"
+              (click)="$event.stopPropagation(); removeTagFromCard(movie, tag)">
+              {{ tag }} <i class="pi pi-times"></i>
+            </button>
+          </div>
+          <div class="game-card-chips" *ngIf="hasGameChips(movie)">
+            <span class="chip chip-diff" *ngIf="movie.difficulty != null"
+              [style.background]="diffColor(movie.difficulty).bg"
+              [style.color]="diffColor(movie.difficulty).text"
+              [style.border-color]="diffColor(movie.difficulty).border">Diff {{ movie.difficulty }}</span>
+            <span class="chip chip-time" *ngIf="movie.time != null"
+              [style.background]="timeColor(movie.time).bg"
+              [style.color]="timeColor(movie.time).text"
+              [style.border-color]="timeColor(movie.time).border">{{ movie.time }}h</span>
+            <span class="chip chip-dlc" *ngIf="movie.dlcs?.length">{{ ownedDlcCount(movie) }}/{{ movie.dlcs!.length }} DLC</span>
+            <span class="chip chip-coop" *ngIf="movie.coopPartners?.length">With {{ movie.coopPartners!.join(', ') }}</span>
+          </div>
+          <p class="game-card-note" *ngIf="movie.notes"><i class="pi pi-file-edit"></i> {{ movie.notes }}</p>
+        </div>
+      </div>
+    </ng-container>
+
+  </ng-container><!-- /games card grid -->
 
   <!-- Column headers (collection view only) -->
-  <ng-container *ngIf="(!isBluRayCollection || bluraySubTab() === 'collection') && !(isGameCollection && !isWishlist && gamesSubTab() === 'platlog')">
+  <ng-container *ngIf="(!isBluRayCollection || bluraySubTab() === 'collection') && !(isGameCollection && !isWishlist)">
 
   <!-- Column headers -->
   <div class="col-headers">

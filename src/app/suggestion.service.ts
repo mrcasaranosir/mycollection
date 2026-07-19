@@ -84,6 +84,14 @@ export class SuggestionService {
     return data as FeatureSuggestion;
   }
 
+  public async delete(id: string): Promise<void> {
+    const client = await this.supabase.getClient();
+    if (!client) throw new Error('Supabase unavailable');
+
+    const { error } = await client.from('feature_suggestions').delete().eq('id', id);
+    if (error) throw this.describeWriteError(error);
+  }
+
   public async updateStatus(id: string, status: SuggestionStatus): Promise<void> {
     const client = await this.supabase.getClient();
     if (!client) throw new Error('Supabase unavailable');

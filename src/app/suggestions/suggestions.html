@@ -80,7 +80,16 @@
               <strong>{{ s.title }}</strong>
               <span class="meta">Raised {{ s.created_at | date:'medium' }}</span>
             </div>
-            <span class="status-pill" [ngClass]="'status-' + s.status">{{ statusLabel(s.status) }}</span>
+            <div class="suggestion-top-actions">
+              <span class="status-pill" [ngClass]="'status-' + s.status">{{ statusLabel(s.status) }}</span>
+              <button
+                type="button"
+                class="delete-btn"
+                [disabled]="deletingIds.has(s.id)"
+                (click)="deleteSuggestion(s)"
+                title="Delete suggestion"
+              ><i class="pi pi-trash"></i></button>
+            </div>
           </div>
           <p class="suggestion-body">{{ s.body }}</p>
           <div class="status-explainer">
@@ -144,7 +153,16 @@
                 Raised {{ s.created_at | date:'medium' }}
               </span>
             </div>
-            <span class="status-pill" [ngClass]="'status-' + s.status">{{ statusLabel(s.status) }}</span>
+            <div class="suggestion-top-actions">
+              <span class="status-pill" [ngClass]="'status-' + s.status">{{ statusLabel(s.status) }}</span>
+              <button
+                type="button"
+                class="delete-btn"
+                [disabled]="deletingIds.has(s.id)"
+                (click)="deleteSuggestion(s)"
+                title="Delete suggestion"
+              ><i class="pi pi-trash"></i></button>
+            </div>
           </div>
           <p class="suggestion-body">{{ s.body }}</p>
 

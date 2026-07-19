@@ -121,7 +121,7 @@ export class CollectionComponent implements OnInit {
   public platLogPsnNpsso = '';
   public platLogPsnSyncing = false;
   public platLogPsnConnected = false;
-  public platLogPsnSyncResult: { new_count: number; total_psn: number; already_synced: number } | null = null;
+  public platLogPsnSyncResult: { total: number } | null = null;
   public platLogPsnError = '';
 
   // ── Plat log add modal ─────────────────────────────────────
@@ -341,6 +341,9 @@ export class CollectionComponent implements OnInit {
       .eq('user_id', userId)
       .maybeSingle();
     this.platLogPsnConnected = !!data;
+    if (this.platLogPsnConnected) {
+      void this.syncPsn();
+    }
   }
 
   public async syncPsn(): Promise<void> {
@@ -356,13 +359,11 @@ export class CollectionComponent implements OnInit {
       });
       if (error) { this.platLogPsnError = (error as Error).message ?? 'Sync failed.'; return; }
       if ((data as any)?.error) { this.platLogPsnError = (data as any).error; return; }
-      const result = data as { new_count: number; total_psn: number; already_synced: number; new_plats: any[] };
+      const result = data as { total: number };
       this.platLogPsnSyncResult = result;
       this.platLogPsnConnected = true;
       this.platLogPsnNpsso = '';
-      if (result.new_count > 0) {
-        void this.initPlatLogData();
-      }
+      void this.initPlatLogData();
     } catch (err: unknown) {
       this.platLogPsnError = err instanceof Error ? err.message : 'Sync failed.';
     } finally {
@@ -1413,6 +1414,54 @@ export class CollectionComponent implements OnInit {
 
   public ownedDlcCount(movie: Movie): number {
     return (movie.dlcs ?? []).filter(d => d.owned).length;
+  }
+
+  // ── Game tracker — card view ──────────────────────────────
+  public gameSortMode: 'tag' | 'alpha' = 'tag';
+  public gameCoopFilter: string | null = null;
+
+  public get gameTotalProgress(): { tagged: number; total: number } {
+    const all = this.movies();
+    return { tagged: all.filter(m => (m.tags ?? []).length > 0).length, total: all.length };
+  }
+
+  public get gameFiltered(): Movie[] {
+    const base = this.filtered;
+    if (!this.gameCoopFilter) return base;
+    const cf = this.gameCoopFilter;
+    return base.filter(m => (m.coopPartners ?? []).includes(cf));
+  }
+
+  public get gameGrouped(): Array<{ label: string; bg: string; border: string; games: Movie[] }> {
+    const sections = this.gameBuckets.map(b => ({ label: b.label, bg: b.bg, border: b.border, games: [] as Movie[] }));
+    const map = new Map(sections.map(s => [s.label, s]));
+    const untagged: (typeof sections)[0] = { label: 'Untagged', bg: '#525252', border: '#3d3d3d', games: [] };
+    for (const movie of this.gameFiltered) {
+      const firstTag = (movie.tags ?? [])[0];
+      if (!firstTag) { untagged.games.push(movie); continue; }
+      const section = map.get(firstTag);
+      if (section) section.games.push(movie); else untagged.games.push(movie);
+    }
+    return [...sections, untagged].filter(s => s.games.length > 0);
+  }
+
+  public get gameAlphaSorted(): Movie[] {
+    return [...this.gameFiltered].sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  public getBucketBg(label: string): string {
+    return this.gameBuckets.find(b => b.label === label)?.bg ?? '#64748b';
+  }
+
+  public hasGameChips(movie: Movie): boolean {
+    return movie.difficulty != null || movie.time != null ||
+      (movie.dlcs?.length ?? 0) > 0 || (movie.coopPartners?.length ?? 0) > 0;
+  }
+
+  public removeTagFromCard(movie: Movie, tag: string): void {
+    const tags = (movie.tags ?? []).filter(t => t !== tag);
+    this.movies.update(list => list.map(m => m.id === movie.id ? { ...m, tags } : m));
+    void this.save();
   }
 
   // ── Game tracker — modal DLC / co-op helpers ────────────

@@ -190,6 +190,31 @@ h2 {
   }
 }
 
+.suggestion-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid #3d2228;
+  border-radius: 8px;
+  background: transparent;
+  color: #f87171;
+  cursor: pointer;
+  font-size: 0.8rem;
+  transition: background 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+  &:hover:not(:disabled) { background: #2b1218; border-color: #7f1d2a; }
+  &:disabled { opacity: 0.35; cursor: default; }
+}
+
 .meta { color: #9da3b8; font-size: 0.82rem; }
 
 .suggestion-body {
