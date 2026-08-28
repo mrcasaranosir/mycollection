@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -20,7 +20,7 @@ import { DiaryEntry } from '../diary.data';
 import { DiaryService } from '../diary.service';
 import { PlatLogService, PlatEntry } from '../plat-log.service';
 import { SupabaseService } from '../supabase.service';
-import { PosterService, PosterQuery, MovieMatch, PosterOption } from '../poster.service';
+import { PosterService, PosterQuery, PosterOption } from '../poster.service';
 
 type SortField = 'id' | 'title';
 type SortDir = 'asc' | 'desc';
@@ -303,76 +303,54 @@ export class CollectionComponent implements OnInit {
     this.save();
   }
 
-  // ── Poster picker ────────────────────────────────────────────
-  public showPosterPicker = false;
-  public posterPickerStep: 'search' | 'posters' = 'search';
-  public posterPickerQuery = '';
-  public posterPickerYear = '';
-  public posterPickerMatches: MovieMatch[] = [];
-  public posterPickerOptions: PosterOption[] = [];
-  public posterPickerTmdbId: number | null = null;
-  public posterPickerLoading = false;
-  public posterPickerError = '';
+  // ── Poster picker strip (add/edit modal) ─────────────────────
+  @ViewChild('posterStrip') posterStripRef?: ElementRef<HTMLDivElement>;
 
-  public openPosterPicker(): void {
-    this.showPosterPicker = true;
-    this.posterPickerQuery = this.modalMovie.title ?? '';
-    this.posterPickerYear = this.modalMovie.releaseYear ?? '';
-    this.posterPickerMatches = [];
-    this.posterPickerOptions = [];
-    this.posterPickerError = '';
-    if (this.modalMovie.tmdbId) {
-      this.posterPickerTmdbId = this.modalMovie.tmdbId;
-      this.posterPickerStep = 'posters';
-      void this.runPosterOptionsLookup(this.modalMovie.tmdbId);
-    } else {
-      this.posterPickerTmdbId = null;
-      this.posterPickerStep = 'search';
-      void this.runPosterSearch();
-    }
-  }
+  public posterCarouselOptions = signal<PosterOption[]>([]);
+  public posterCarouselLoading = signal(false);
 
-  public closePosterPicker(): void {
-    this.showPosterPicker = false;
-  }
-
-  public async runPosterSearch(): Promise<void> {
-    const title = this.posterPickerQuery.trim();
-    if (!title) return;
-    this.posterPickerLoading = true;
-    this.posterPickerError = '';
-    this.posterPickerStep = 'search';
-    const matches = await this.posterService.searchMovies(title, this.posterPickerYear.trim() || undefined);
-    this.posterPickerLoading = false;
-    this.posterPickerMatches = matches;
-    if (matches.length === 0) this.posterPickerError = 'No matches found on TMDb.';
-  }
-
-  public choosePosterMatch(match: MovieMatch): void {
-    this.posterPickerTmdbId = match.tmdbId;
-    this.posterPickerStep = 'posters';
-    void this.runPosterOptionsLookup(match.tmdbId);
-  }
-
-  public backToPosterSearch(): void {
-    this.posterPickerStep = 'search';
-    this.posterPickerOptions = [];
-  }
-
-  private async runPosterOptionsLookup(tmdbId: number): Promise<void> {
-    this.posterPickerLoading = true;
-    this.posterPickerError = '';
-    const options = await this.posterService.fetchPosterOptions(tmdbId);
-    this.posterPickerLoading = false;
-    this.posterPickerOptions = options;
-    if (options.length === 0) this.posterPickerError = 'No poster art found for this title.';
-  }
-
-  public choosePoster(option: PosterOption): void {
-    if (this.posterPickerTmdbId == null) return;
+  public selectPosterOption(option: PosterOption, event?: Event): void {
     this.modalMovie.posterPath = option.filePath;
-    this.modalMovie.tmdbId = this.posterPickerTmdbId;
-    this.closePosterPicker();
+    const target = event?.currentTarget as HTMLElement | undefined;
+    target?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+
+  public scrollPosterStrip(direction: number): void {
+    const el = this.posterStripRef?.nativeElement;
+    if (!el) return;
+    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: 'smooth' });
+  }
+
+  private scrollSelectedPosterIntoView(): void {
+    const container = this.posterStripRef?.nativeElement;
+    const selected = container?.querySelector<HTMLElement>('.poster-strip-item.is-selected');
+    selected?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+  }
+
+  private async loadPosterCarousel(): Promise<void> {
+    this.posterCarouselOptions.set([]);
+    const title = (this.modalMovie.title ?? '').trim();
+    let tmdbId = this.modalMovie.tmdbId ?? null;
+    if (!tmdbId && !title) return;
+
+    this.posterCarouselLoading.set(true);
+    if (!tmdbId) {
+      const matches = await this.posterService.searchMovies(title, this.modalMovie.releaseYear || undefined);
+      tmdbId = matches[0]?.tmdbId ?? null;
+    }
+    if (!tmdbId) { this.posterCarouselLoading.set(false); return; }
+
+    const options = await this.posterService.fetchPosterOptions(tmdbId);
+    this.posterCarouselLoading.set(false);
+    this.posterCarouselOptions.set(options);
+    if (options.length === 0) return;
+
+    this.modalMovie.tmdbId = tmdbId;
+    const currentPath = this.modalMovie.posterPath;
+    if (!currentPath || !options.some(o => o.filePath === currentPath)) {
+      this.modalMovie.posterPath = options[0].filePath;
+    }
+    setTimeout(() => this.scrollSelectedPosterIntoView(), 0);
   }
 
   private async initPlatLogData() {
@@ -757,8 +735,8 @@ export class CollectionComponent implements OnInit {
     this.modalDlcs = [];
     this.modalCoopPartners = [];
     this.modalNewDlcName = '';
-    this.showPosterPicker = false;
     this.showModal = true;
+    if (this.isBluRayCollection) void this.loadPosterCarousel();
   }
 
   public saveModal() {
@@ -827,8 +805,8 @@ export class CollectionComponent implements OnInit {
     this.modalDlcs = (movie.dlcs ?? []).map(d => ({ ...d, difficulty: d.difficulty ?? null, time: d.time ?? null }));
     this.modalCoopPartners = [...(movie.coopPartners ?? [])];
     this.modalNewDlcName = '';
-    this.showPosterPicker = false;
     this.showModal = true;
+    if (this.isBluRayCollection) void this.loadPosterCarousel();
   }
 
   public openMovieMenu(movie: Movie, menu: { toggle(e: Event): void }, event: Event) {

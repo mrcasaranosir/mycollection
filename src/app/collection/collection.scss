@@ -2486,134 +2486,111 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 }
 
 // ─────────────────────────────────────────────────────────
-// Poster field (add/edit modal) + poster picker modal
+// Poster picker strip (add/edit modal)
 // ─────────────────────────────────────────────────────────
-.poster-field {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.modal-wide {
+  max-width: 620px;
 }
 
-.poster-field-preview {
-  width: 46px;
-  height: 64px;
-  flex-shrink: 0;
-  border-radius: 4px;
+.poster-strip-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -24px;
+  padding: 0 6px;
+}
+
+.poster-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 14px;
+  padding: 3px 14px 11px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar { display: none; }
+}
+
+.poster-strip-item {
+  flex: 0 0 auto;
+  width: 92px;
+  aspect-ratio: 2 / 3;
+  padding: 4px;
+  border-radius: 8px;
   overflow: hidden;
+  border: 2px solid $border;
   background: $bg;
-  border: 1px solid $border;
+  cursor: pointer;
+  position: relative;
+  scroll-snap-align: start;
+  transition: border-color 0.13s, transform 0.13s;
+
+  img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 4px; }
+
+  &:hover { border-color: $border-mid; transform: translateY(-2px); }
+
+  &.is-selected {
+    border-color: $accent;
+    box-shadow: 0 0 0 3px $accent-glow;
+  }
+}
+
+.poster-strip-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: $accent;
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-
-  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  font-size: 0.6rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
-.poster-placeholder-icon {
+.poster-strip-spinner {
+  flex: 0 0 auto;
   color: $text-lo;
-  font-size: 1rem;
+  font-size: 1.1rem;
+  padding: 30px 0;
 }
 
-.poster-picker-modal {
-  max-width: 420px;
-}
-
-.poster-picker-status {
+.poster-strip-empty {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 24px 20px;
   color: $text-lo;
   font-size: 0.85rem;
+  padding: 30px 0;
+
+  .pi { font-size: 1rem; }
 }
 
-.poster-picker-back {
-  margin: 0 24px 16px;
-}
-
-.poster-match-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 24px 24px;
-  max-height: 360px;
-  overflow-y: auto;
-}
-
-.poster-match-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 8px;
-  border: 1px solid $border;
-  border-radius: 8px;
-  background: $bg;
-  cursor: pointer;
-  text-align: left;
-  transition: border-color 0.13s, background 0.13s;
-
-  &:hover { border-color: $border-mid; background: $raised; }
-}
-
-.poster-match-thumb {
-  width: 38px;
-  height: 54px;
-  flex-shrink: 0;
-  border-radius: 4px;
-  overflow: hidden;
-  background: $raised;
-  border: 1px solid $border-mid;
+.poster-strip-arrow {
   display: flex;
   align-items: center;
   justify-content: center;
-
-  img { width: 100%; height: 100%; object-fit: cover; display: block; }
-}
-
-.poster-match-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.poster-match-title {
-  color: $text-hi;
-  font-size: 0.9rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.poster-match-year {
-  color: $text-lo;
-  font-size: 0.76rem;
-}
-
-.poster-option-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  padding: 0 24px 24px;
-  max-height: 420px;
-  overflow-y: auto;
-}
-
-.poster-option {
-  padding: 0;
-  border: 2px solid $border;
-  border-radius: 6px;
-  overflow: hidden;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid $border-mid;
+  background: $surface;
+  color: $text-mid;
   cursor: pointer;
-  background: $bg;
-  transition: border-color 0.13s, transform 0.13s;
-  aspect-ratio: 2 / 3;
+  transition: border-color 0.13s, color 0.13s, background 0.13s;
 
-  img { width: 100%; height: 100%; object-fit: cover; display: block; }
-
-  &:hover { border-color: $accent; transform: translateY(-2px); }
+  &:hover { border-color: $accent; color: #818cf8; background: $raised; }
 }
 
 // ─────────────────────────────────────────────────────────

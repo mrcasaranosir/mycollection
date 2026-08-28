@@ -492,7 +492,7 @@ supabase functions deploy tmdb-poster --no-verify-jwt
 
 Posters are looked up once per movie and cached on the movie record itself (`posterPath`, `tmdbId`), so re-opening the collection doesn't re-query TMDb. Per TMDb's terms, the app displays an attribution line ("This product uses the TMDb API but is not endorsed or certified by TMDb") under the Blu-ray list.
 
-The same function also powers the "Choose poster" / "Change poster" picker in the add/edit modal (search TMDb by title, then pick from all available poster art for that film). If you already deployed `tmdb-poster` before this was added, redeploy it with the same command above to pick up the new behavior.
+The same function also powers the poster carousel in the add/edit modal, which lets you cycle through every poster TMDb has for that film and pick the one you want. If you already deployed `tmdb-poster` before this was added, redeploy it with the same command above to pick up the new behavior.
 
 ### 9. Create the avatars storage bucket
 
