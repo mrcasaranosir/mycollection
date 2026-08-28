@@ -5,6 +5,10 @@ export interface Movie {
   tags?: string[];
   director?: string;
   releaseYear?: string;
+  /** TMDb poster path (e.g. "/abc123.jpg"), null if looked up with no match, undefined if not yet looked up. */
+  posterPath?: string | null;
+  /** TMDb movie id the poster was sourced from, used to fetch alternate poster art. */
+  tmdbId?: number | null;
   platinumed?: boolean;
   platform?: string;
   format?: 'disc' | 'digital' | '';

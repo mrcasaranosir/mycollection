@@ -20,6 +20,7 @@ import { DiaryEntry } from '../diary.data';
 import { DiaryService } from '../diary.service';
 import { PlatLogService, PlatEntry } from '../plat-log.service';
 import { SupabaseService } from '../supabase.service';
+import { PosterService, PosterQuery, MovieMatch, PosterOption } from '../poster.service';
 
 type SortField = 'id' | 'title';
 type SortDir = 'asc' | 'desc';
@@ -202,6 +203,7 @@ export class CollectionComponent implements OnInit {
   private readonly diaryService = inject(DiaryService);
   private readonly platLogService = inject(PlatLogService);
   private readonly supabase = inject(SupabaseService);
+  private readonly posterService = inject(PosterService);
 
   public readonly userDisplay$ = this.auth.user$.pipe(
     map(u => u?.email ?? u?.name ?? u?.nickname ?? 'Signed in')
@@ -269,6 +271,7 @@ export class CollectionComponent implements OnInit {
     }
     if (this.activeCollectionPath === 'bluray') {
       void this.initDiaryData();
+      void this.loadMissingPosters();
     }
     if (this.activeCollectionPath === 'games') {
       void this.initPlatLogData();
@@ -280,6 +283,96 @@ export class CollectionComponent implements OnInit {
     const entries = await this.diaryService.loadEntries();
     this.diaryEntries.set(entries);
     this.diaryLoaded = true;
+  }
+
+  // ── Movie posters (TMDb) ────────────────────────────────────
+  public posterUrl(posterPath: string | null | undefined, size: 'w92' | 'w154' = 'w92'): string | null {
+    return this.posterService.posterUrl(posterPath, size);
+  }
+
+  private async loadMissingPosters(): Promise<void> {
+    const missing = this.movies().filter(m => m.posterPath === undefined);
+    if (missing.length === 0) return;
+    const queries: PosterQuery[] = missing.map(m => ({ id: m.id, title: m.title, year: m.releaseYear || undefined }));
+    const results = await this.posterService.fetchPosters(queries);
+    if (results.size === 0) return;
+    this.movies.update(list => list.map(m => {
+      const result = results.get(m.id);
+      return result ? { ...m, posterPath: result.posterPath, tmdbId: result.tmdbId } : m;
+    }));
+    this.save();
+  }
+
+  // ── Poster picker ────────────────────────────────────────────
+  public showPosterPicker = false;
+  public posterPickerStep: 'search' | 'posters' = 'search';
+  public posterPickerQuery = '';
+  public posterPickerYear = '';
+  public posterPickerMatches: MovieMatch[] = [];
+  public posterPickerOptions: PosterOption[] = [];
+  public posterPickerTmdbId: number | null = null;
+  public posterPickerLoading = false;
+  public posterPickerError = '';
+
+  public openPosterPicker(): void {
+    this.showPosterPicker = true;
+    this.posterPickerQuery = this.modalMovie.title ?? '';
+    this.posterPickerYear = this.modalMovie.releaseYear ?? '';
+    this.posterPickerMatches = [];
+    this.posterPickerOptions = [];
+    this.posterPickerError = '';
+    if (this.modalMovie.tmdbId) {
+      this.posterPickerTmdbId = this.modalMovie.tmdbId;
+      this.posterPickerStep = 'posters';
+      void this.runPosterOptionsLookup(this.modalMovie.tmdbId);
+    } else {
+      this.posterPickerTmdbId = null;
+      this.posterPickerStep = 'search';
+      void this.runPosterSearch();
+    }
+  }
+
+  public closePosterPicker(): void {
+    this.showPosterPicker = false;
+  }
+
+  public async runPosterSearch(): Promise<void> {
+    const title = this.posterPickerQuery.trim();
+    if (!title) return;
+    this.posterPickerLoading = true;
+    this.posterPickerError = '';
+    this.posterPickerStep = 'search';
+    const matches = await this.posterService.searchMovies(title, this.posterPickerYear.trim() || undefined);
+    this.posterPickerLoading = false;
+    this.posterPickerMatches = matches;
+    if (matches.length === 0) this.posterPickerError = 'No matches found on TMDb.';
+  }
+
+  public choosePosterMatch(match: MovieMatch): void {
+    this.posterPickerTmdbId = match.tmdbId;
+    this.posterPickerStep = 'posters';
+    void this.runPosterOptionsLookup(match.tmdbId);
+  }
+
+  public backToPosterSearch(): void {
+    this.posterPickerStep = 'search';
+    this.posterPickerOptions = [];
+  }
+
+  private async runPosterOptionsLookup(tmdbId: number): Promise<void> {
+    this.posterPickerLoading = true;
+    this.posterPickerError = '';
+    const options = await this.posterService.fetchPosterOptions(tmdbId);
+    this.posterPickerLoading = false;
+    this.posterPickerOptions = options;
+    if (options.length === 0) this.posterPickerError = 'No poster art found for this title.';
+  }
+
+  public choosePoster(option: PosterOption): void {
+    if (this.posterPickerTmdbId == null) return;
+    this.modalMovie.posterPath = option.filePath;
+    this.modalMovie.tmdbId = this.posterPickerTmdbId;
+    this.closePosterPicker();
   }
 
   private async initPlatLogData() {
@@ -664,6 +757,7 @@ export class CollectionComponent implements OnInit {
     this.modalDlcs = [];
     this.modalCoopPartners = [];
     this.modalNewDlcName = '';
+    this.showPosterPicker = false;
     this.showModal = true;
   }
 
@@ -705,6 +799,7 @@ export class CollectionComponent implements OnInit {
     this.editingMovieRef = null;
     this.colorPickerTag = null;
     this.showModal = false;
+    if (this.isBluRayCollection) void this.loadMissingPosters();
   }
 
   public deleteMovie(movie: Movie) {
@@ -732,6 +827,7 @@ export class CollectionComponent implements OnInit {
     this.modalDlcs = (movie.dlcs ?? []).map(d => ({ ...d, difficulty: d.difficulty ?? null, time: d.time ?? null }));
     this.modalCoopPartners = [...(movie.coopPartners ?? [])];
     this.modalNewDlcName = '';
+    this.showPosterPicker = false;
     this.showModal = true;
   }
 
@@ -1282,6 +1378,8 @@ export class CollectionComponent implements OnInit {
       director: this.normalizeText(this.modalMovie.director),
       releaseYear: this.normalizeText(this.modalMovie.releaseYear),
       tags: this.parseTags(this.modalTags),
+      posterPath: this.modalMovie.posterPath,
+      tmdbId: this.modalMovie.tmdbId,
     };
   }
 

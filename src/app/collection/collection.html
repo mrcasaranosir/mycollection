@@ -863,6 +863,11 @@
             <span *ngIf="!isGameCollection" class="pos-num">{{ movie.id }}</span>
           </div>
 
+          <div class="item-poster" *ngIf="isBluRayCollection">
+            <img *ngIf="posterUrl(movie.posterPath) as src" [src]="src" [alt]="movie.title" loading="lazy" />
+            <i *ngIf="!posterUrl(movie.posterPath)" class="pi pi-video poster-placeholder-icon"></i>
+          </div>
+
           <div class="item-body">
             <div class="item-title">{{ movie.title }}</div>
             <div class="bluray-meta-row" *ngIf="isBluRayCollection && (movie.director || movie.releaseYear)">
@@ -954,6 +959,10 @@
         </div>
       </ng-container>
     </ng-container>
+  </div>
+
+  <div class="tmdb-attribution" *ngIf="isBluRayCollection">
+    Posters via <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDb</a>. This product uses the TMDb API but is not endorsed or certified by TMDb.
   </div>
 
   </ng-container><!-- /collection view -->
@@ -1255,6 +1264,18 @@
           <label>Year</label>
           <input type="text" [(ngModel)]="modalMovie.releaseYear" placeholder="e.g. 1994" />
         </div>
+        <div class="form-group">
+          <label>Poster</label>
+          <div class="poster-field">
+            <div class="poster-field-preview">
+              <img *ngIf="posterUrl(modalMovie.posterPath) as src" [src]="src" alt="" />
+              <i *ngIf="!posterUrl(modalMovie.posterPath)" class="pi pi-video poster-placeholder-icon"></i>
+            </div>
+            <button type="button" class="btn btn-ghost" (click)="openPosterPicker()">
+              {{ modalMovie.posterPath ? 'Change poster' : 'Choose poster' }}
+            </button>
+          </div>
+        </div>
       </ng-container>
 
       <ng-container *ngIf="isBookCollection">
@@ -1462,6 +1483,79 @@
         </button>
       </div>
       <div class="error-banner" *ngIf="modalError">{{ modalError }}</div>
+    </div>
+  </div>
+
+  <!-- Poster picker -->
+  <div class="modal-backdrop" *ngIf="showPosterPicker" (click)="closePosterPicker()">
+    <div class="modal poster-picker-modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Choose Poster</h2>
+        <button class="modal-close" (click)="closePosterPicker()">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+
+      <ng-container *ngIf="posterPickerStep === 'search'">
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" [(ngModel)]="posterPickerQuery" (keyup.enter)="runPosterSearch()" placeholder="Movie title…" autofocus />
+        </div>
+        <div class="form-group">
+          <label>Year (optional)</label>
+          <input type="text" [(ngModel)]="posterPickerYear" (keyup.enter)="runPosterSearch()" placeholder="e.g. 1994" />
+        </div>
+        <div class="form-group">
+          <button type="button" class="btn btn-primary" (click)="runPosterSearch()" [disabled]="!posterPickerQuery.trim() || posterPickerLoading">
+            Search TMDb
+          </button>
+        </div>
+
+        <div class="poster-picker-status" *ngIf="posterPickerLoading">
+          <i class="pi pi-spin pi-spinner"></i> Searching…
+        </div>
+        <div class="poster-picker-status" *ngIf="!posterPickerLoading && posterPickerError">{{ posterPickerError }}</div>
+
+        <div class="poster-match-list" *ngIf="!posterPickerLoading && posterPickerMatches.length > 0">
+          <button
+            type="button"
+            class="poster-match-row"
+            *ngFor="let match of posterPickerMatches"
+            (click)="choosePosterMatch(match)"
+          >
+            <span class="poster-match-thumb">
+              <img *ngIf="posterUrl(match.posterPath) as src" [src]="src" alt="" />
+              <i *ngIf="!posterUrl(match.posterPath)" class="pi pi-video poster-placeholder-icon"></i>
+            </span>
+            <span class="poster-match-info">
+              <span class="poster-match-title">{{ match.title }}</span>
+              <span class="poster-match-year" *ngIf="match.year">{{ match.year }}</span>
+            </span>
+          </button>
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="posterPickerStep === 'posters'">
+        <button type="button" class="btn btn-ghost poster-picker-back" (click)="backToPosterSearch()">
+          <i class="pi pi-arrow-left"></i> Different film?
+        </button>
+
+        <div class="poster-picker-status" *ngIf="posterPickerLoading">
+          <i class="pi pi-spin pi-spinner"></i> Loading posters…
+        </div>
+        <div class="poster-picker-status" *ngIf="!posterPickerLoading && posterPickerError">{{ posterPickerError }}</div>
+
+        <div class="poster-option-grid" *ngIf="!posterPickerLoading && posterPickerOptions.length > 0">
+          <button
+            type="button"
+            class="poster-option"
+            *ngFor="let option of posterPickerOptions"
+            (click)="choosePoster(option)"
+          >
+            <img [src]="posterUrl(option.filePath, 'w154')" alt="" loading="lazy" />
+          </button>
+        </div>
+      </ng-container>
     </div>
   </div>
 </div>

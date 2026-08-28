@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(timeout 60 bash -c 'until curl -sf http://localhost:4200 >/dev/null; do sleep 2; done')",
+      "Bash(ls \"C:\\\\Users\\\\Owner\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\bundled-skills\\\\2.1.220\" 2>/dev/null | head -30; find / -iname \"chromium-cli*\" 2>/dev/null | head -5)",
+      "Read(//c//**)",
+      "Bash(tasklist)",
+      "Bash(netstat -ano)",
+      "Bash(grep -n 'class=\"item-list\"\\\\|</div>$' \"c:/Repositories/BluRayApp/src/app/collection/collection.html\")",
+      "Bash(grep -n 'modal-actions\\\\|^</div>$\\\\|Cancel</button>\\\\|Save</button>' \"c:/Repositories/BluRayApp/src/app/collection/collection.html\")"
+    ]
+  }
+}

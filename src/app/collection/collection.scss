@@ -427,6 +427,33 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   &:active { cursor: grabbing; }
 }
 
+.item-poster {
+  width: 40px;
+  height: 56px;
+  flex-shrink: 0;
+  align-self: center;
+  margin-right: 12px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: $raised;
+  border: 1px solid $border-mid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .poster-placeholder-icon {
+    color: $text-lo;
+    font-size: 1rem;
+  }
+}
+
 .item-body {
   flex: 1;
   min-width: 0;
@@ -2456,4 +2483,151 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   .plat-actions { opacity: 1; }
 
   .plat-partner-bar { gap: 4px; }
+}
+
+// ─────────────────────────────────────────────────────────
+// Poster field (add/edit modal) + poster picker modal
+// ─────────────────────────────────────────────────────────
+.poster-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.poster-field-preview {
+  width: 46px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: $bg;
+  border: 1px solid $border;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+}
+
+.poster-placeholder-icon {
+  color: $text-lo;
+  font-size: 1rem;
+}
+
+.poster-picker-modal {
+  max-width: 420px;
+}
+
+.poster-picker-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 24px 20px;
+  color: $text-lo;
+  font-size: 0.85rem;
+}
+
+.poster-picker-back {
+  margin: 0 24px 16px;
+}
+
+.poster-match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 24px 24px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.poster-match-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid $border;
+  border-radius: 8px;
+  background: $bg;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.13s, background 0.13s;
+
+  &:hover { border-color: $border-mid; background: $raised; }
+}
+
+.poster-match-thumb {
+  width: 38px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: $raised;
+  border: 1px solid $border-mid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+}
+
+.poster-match-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.poster-match-title {
+  color: $text-hi;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poster-match-year {
+  color: $text-lo;
+  font-size: 0.76rem;
+}
+
+.poster-option-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  padding: 0 24px 24px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.poster-option {
+  padding: 0;
+  border: 2px solid $border;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  background: $bg;
+  transition: border-color 0.13s, transform 0.13s;
+  aspect-ratio: 2 / 3;
+
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  &:hover { border-color: $accent; transform: translateY(-2px); }
+}
+
+// ─────────────────────────────────────────────────────────
+// TMDb attribution
+// ─────────────────────────────────────────────────────────
+.tmdb-attribution {
+  padding: 14px 4px 0;
+  font-size: 0.7rem;
+  color: $text-lo;
+  text-align: center;
+
+  a {
+    color: $text-mid;
+
+    &:hover { color: $accent; }
+  }
 }

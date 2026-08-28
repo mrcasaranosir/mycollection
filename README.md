@@ -468,7 +468,33 @@ supabase functions deploy notification-email --no-verify-jwt
 
 This repo uses Auth0 third-party JWTs in the browser, so the function is written to validate the caller by querying Supabase with the forwarded `Authorization` header before it looks up recipients or sends mail.
 
-### 8. Create the avatars storage bucket
+### 8. Deploy the TMDb poster function
+
+Blu-ray poster thumbnails are fetched from [TMDb](https://www.themoviedb.org/) (the same source Letterboxd uses) via the checked-in Supabase Edge Function at [tmdb-poster/index.ts](/mnt/c/Repositories/BluRayApp/supabase/functions/tmdb-poster/index.ts).
+
+Get a free API key:
+
+1. Create a TMDb account at <https://www.themoviedb.org/signup>.
+2. Go to **Settings → API** and request an API key (choose "Developer"). Approval is instant.
+3. Copy the **API Key (v3 auth)** value.
+
+Set it as a function secret in Supabase:
+
+```bash
+supabase secrets set TMDB_API_KEY=your-tmdb-v3-api-key
+```
+
+Deploy the function:
+
+```bash
+supabase functions deploy tmdb-poster --no-verify-jwt
+```
+
+Posters are looked up once per movie and cached on the movie record itself (`posterPath`, `tmdbId`), so re-opening the collection doesn't re-query TMDb. Per TMDb's terms, the app displays an attribution line ("This product uses the TMDb API but is not endorsed or certified by TMDb") under the Blu-ray list.
+
+The same function also powers the "Choose poster" / "Change poster" picker in the add/edit modal (search TMDb by title, then pick from all available poster art for that film). If you already deployed `tmdb-poster` before this was added, redeploy it with the same command above to pick up the new behavior.
+
+### 9. Create the avatars storage bucket
 
 The profile setup screen uploads avatars to a bucket called `avatars`. Create it in Supabase and add storage policies:
 
@@ -525,7 +551,7 @@ If you already created the older avatar policies, rerun this whole block so the 
 
 If profile setup stays on `Saving...`, the most common causes are that `public.profiles` does not exist yet or the `avatars` bucket/policies have not been created.
 
-### 9. Configure the frontend runtime file
+### 10. Configure the frontend runtime file
 
 Update [public/app-config.json](/mnt/c/Repositories/BluRayApp/public/app-config.json):
 
@@ -539,7 +565,7 @@ Update [public/app-config.json](/mnt/c/Repositories/BluRayApp/public/app-config.
 
 `public/app-config.json` is intentionally public. Supabase publishable keys are designed for browser apps.
 
-### 10. Auth0 application URLs
+### 11. Auth0 application URLs
 
 In Auth0, make sure these are configured on the SPA app:
 

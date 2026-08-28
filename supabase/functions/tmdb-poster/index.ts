@@ -1,0 +1,166 @@
+// @ts-ignore — Deno global is resolved at runtime, not by the local TS server
+const TMDB_API_KEY = Deno.env.get('TMDB_API_KEY') ?? '';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+interface PosterQuery {
+  id: number;
+  title: string;
+  year?: string;
+}
+
+interface PosterResult {
+  id: number;
+  posterPath: string | null;
+  tmdbId: number | null;
+}
+
+interface MovieMatch {
+  tmdbId: number;
+  title: string;
+  year: string | null;
+  posterPath: string | null;
+}
+
+interface PosterOption {
+  filePath: string;
+  width: number;
+  height: number;
+  voteAverage: number;
+  language: string | null;
+}
+
+interface RequestBody {
+  items?: PosterQuery[];
+  searchTitle?: string;
+  searchYear?: string;
+  posterTmdbId?: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Entry point
+// ─────────────────────────────────────────────────────────────────────────────
+// @ts-ignore — Deno global is resolved at runtime, not by the local TS server
+Deno.serve(async (request: Request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+
+  if (!request.headers.get('Authorization')) {
+    return json({ error: 'Missing bearer token.' }, 401);
+  }
+
+  if (!TMDB_API_KEY) {
+    return json({ error: 'TMDB_API_KEY is not configured.' }, 500);
+  }
+
+  try {
+    const body = await request.json().catch(() => ({})) as RequestBody;
+
+    if (typeof body.posterTmdbId === 'number') {
+      return json({ posters: await fetchPosterOptions(body.posterTmdbId) });
+    }
+
+    if (typeof body.searchTitle === 'string' && body.searchTitle.trim()) {
+      return json({ matches: await searchMovies(body.searchTitle, body.searchYear) });
+    }
+
+    const items = Array.isArray(body.items) ? body.items.slice(0, 25) : [];
+    if (items.length === 0) return json({ results: [] });
+
+    const results: PosterResult[] = [];
+    // TMDb's search endpoint is per-title; look them up a handful at a time
+    // to stay well under TMDb's ~40 requests/10s rate limit.
+    for (let i = 0; i < items.length; i += 5) {
+      const chunk = items.slice(i, i + 5);
+      const resolved = await Promise.all(chunk.map((item) => searchPoster(item)));
+      results.push(...resolved);
+    }
+
+    return json({ results });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Poster lookup failed.';
+    console.error('tmdb-poster error:', message);
+    return json({ error: message }, 500);
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TMDb search
+// ─────────────────────────────────────────────────────────────────────────────
+async function searchPoster(item: PosterQuery): Promise<PosterResult> {
+  const title = (item.title ?? '').trim();
+  if (!title) return { id: item.id, posterPath: null, tmdbId: null };
+
+  const url = new URL('https://api.themoviedb.org/3/search/movie');
+  url.searchParams.set('api_key', TMDB_API_KEY);
+  url.searchParams.set('query', title);
+  url.searchParams.set('include_adult', 'false');
+  if (item.year) url.searchParams.set('year', item.year);
+
+  try {
+    const res = await fetch(url.toString());
+    if (!res.ok) return { id: item.id, posterPath: null, tmdbId: null };
+    const data = await res.json();
+    const top = (data.results ?? [])[0];
+    return {
+      id: item.id,
+      posterPath: top?.poster_path ?? null,
+      tmdbId: top?.id ?? null,
+    };
+  } catch {
+    return { id: item.id, posterPath: null, tmdbId: null };
+  }
+}
+
+async function searchMovies(title: string, year?: string): Promise<MovieMatch[]> {
+  const url = new URL('https://api.themoviedb.org/3/search/movie');
+  url.searchParams.set('api_key', TMDB_API_KEY);
+  url.searchParams.set('query', title.trim());
+  url.searchParams.set('include_adult', 'false');
+  if (year) url.searchParams.set('year', year);
+
+  const res = await fetch(url.toString());
+  if (!res.ok) return [];
+  const data = await res.json();
+  const results: any[] = data.results ?? [];
+  return results.slice(0, 10).map((r) => ({
+    tmdbId: r.id,
+    title: r.title,
+    year: typeof r.release_date === 'string' && r.release_date.length >= 4 ? r.release_date.slice(0, 4) : null,
+    posterPath: r.poster_path ?? null,
+  }));
+}
+
+// Every poster image TMDb has for a given movie (not just the primary one).
+async function fetchPosterOptions(tmdbId: number): Promise<PosterOption[]> {
+  const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}/images`);
+  url.searchParams.set('api_key', TMDB_API_KEY);
+  // English + no-language (textless) posters cover almost every case without
+  // pulling in dozens of foreign-language variants.
+  url.searchParams.set('include_image_language', 'en,null');
+
+  const res = await fetch(url.toString());
+  if (!res.ok) return [];
+  const data = await res.json();
+  const posters: any[] = data.posters ?? [];
+  return posters
+    .sort((a, b) => (b.vote_average ?? 0) - (a.vote_average ?? 0))
+    .slice(0, 24)
+    .map((p) => ({
+      filePath: p.file_path,
+      width: p.width,
+      height: p.height,
+      voteAverage: p.vote_average ?? 0,
+      language: p.iso_639_1 ?? null,
+    }));
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+}
