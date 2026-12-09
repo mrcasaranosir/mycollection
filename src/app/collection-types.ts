@@ -1,6 +1,6 @@
 import { INITIAL_MOVIES, Movie } from './movies.data';
 
-export type CollectionType = 'bluray' | 'games' | 'books' | 'music';
+export type CollectionType = 'bluray' | 'books' | 'music';
 
 export interface CollectionDefinition {
   type: CollectionType;
@@ -8,12 +8,12 @@ export interface CollectionDefinition {
   label: string;
   title: string;
   icon: string;
-  itemLabel: 'movie' | 'game' | 'book' | 'album';
+  itemLabel: 'movie' | 'book' | 'album';
   description: string;
   initialItems: Movie[];
 }
 
-export const DEFAULT_ENABLED_COLLECTIONS: CollectionType[] = ['bluray', 'games'];
+export const DEFAULT_ENABLED_COLLECTIONS: CollectionType[] = ['bluray'];
 
 export const COLLECTION_DEFINITIONS: CollectionDefinition[] = [
   {
@@ -25,16 +25,6 @@ export const COLLECTION_DEFINITIONS: CollectionDefinition[] = [
     itemLabel: 'movie',
     description: 'Films, box sets, special editions, and tagged shelves.',
     initialItems: INITIAL_MOVIES.map((movie) => ({ ...movie, notes: '' })),
-  },
-  {
-    type: 'games',
-    path: 'games',
-    label: 'Games',
-    title: 'Games Collection',
-    icon: 'pi-desktop',
-    itemLabel: 'game',
-    description: 'Physical and digital games with system, format, and progress.',
-    initialItems: [],
   },
   {
     type: 'books',

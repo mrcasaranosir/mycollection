@@ -64,7 +64,6 @@ export const appConfig: ApplicationConfig = {
       ...ownCollectionRoutes,
       ...wishlistRoutes,
       ...friendCollectionRoutes,
-      { path: 'games-platted', component: CollectionComponent, canActivate: collectionGuards, data: { collectionType: 'games', isPlatted: true } },
 
       { path: '**', redirectTo: '' }
     ], withComponentInputBinding())

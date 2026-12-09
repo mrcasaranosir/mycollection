@@ -25,20 +25,6 @@ type SortField = 'id' | 'title';
 type SortDir = 'asc' | 'desc';
 type TagSummary = { tag: string; count: number; color: TagColor | null };
 
-interface BucketDef { label: string; bg: string; border: string; text: string; }
-const GAME_BUCKETS: BucketDef[] = [
-  { label: 'Backlog',         bg: 'rgba(99,102,241,0.12)',   border: 'rgba(99,102,241,0.45)',   text: '#818cf8' },
-  { label: 'PS3',             bg: 'rgba(107,114,128,0.12)',  border: 'rgba(107,114,128,0.45)',  text: '#9ca3af' },
-  { label: 'Soon',            bg: 'rgba(245,158,11,0.12)',   border: 'rgba(245,158,11,0.45)',   text: '#fbbf24' },
-  { label: 'Horror Survival', bg: 'rgba(220,38,38,0.12)',    border: 'rgba(220,38,38,0.45)',    text: '#f87171' },
-  { label: 'To Do',           bg: 'rgba(59,130,246,0.12)',   border: 'rgba(59,130,246,0.45)',   text: '#60a5fa' },
-  { label: 'Co-Op',           bg: 'rgba(139,92,246,0.12)',   border: 'rgba(139,92,246,0.45)',   text: '#a78bfa' },
-  { label: 'Upcoming',        bg: 'rgba(16,185,129,0.12)',   border: 'rgba(16,185,129,0.45)',   text: '#34d399' },
-  { label: 'Easy Plats',      bg: 'rgba(34,197,94,0.12)',    border: 'rgba(34,197,94,0.45)',    text: '#4ade80' },
-  { label: 'Unlikely',        bg: 'rgba(148,163,184,0.12)',  border: 'rgba(148,163,184,0.45)',  text: '#cbd5e1' },
-];
-const GAME_COOP_PARTNERS = ['Cal', 'Nico', 'Soph', 'Drizzo', 'Fin'];
-
 @Component({
   selector: 'app-collection',
   standalone: true,
@@ -58,7 +44,6 @@ export class CollectionComponent implements OnInit {
   public collectionIcon = '';
   public itemLabel = 'item';
   public isWishlist = false;
-  public isPlatted = false;
 
   public searchQuery = '';
   public sortField: SortField = 'id';
@@ -84,10 +69,6 @@ export class CollectionComponent implements OnInit {
   public loadError = '';
 
   public hiddenIds = new Set<number>();
-
-  // drag-to-reorder (games only)
-  public draggingIndex: number | null = null;
-  public dragOverIndex: number | null = null;
 
   // tag color picker
   public colorPickerTag: string | null = null;
@@ -145,25 +126,6 @@ export class CollectionComponent implements OnInit {
   public cdModalTags = '';
   public cdModalRating: number | null = null;
 
-  // ── Game tracker ───────────────────────────────────────────
-  public readonly gameBuckets = GAME_BUCKETS;
-  public readonly gameCoopPartners = GAME_COOP_PARTNERS;
-  public readonly diffLevels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  public activeBrush: string | null = null;
-
-  // Game edit modal extras
-  public modalDifficulty: number | null = null;
-  public modalTime: number | null = null;
-  public modalDlc = false;
-  public modalDlcs: Array<{ name: string; owned: boolean; difficulty: number | null; time: number | null }> = [];
-  public modalCoopPartners: string[] = [];
-  public modalNewDlcName = '';
-
-  // Backup & sync
-  public showBackupModal = false;
-  public backupImportText = '';
-  public backupImportError = '';
-
   private readonly auth = inject(AuthService);
   private readonly authRoles = inject(AuthRoleService);
   private readonly router = inject(Router);
@@ -191,10 +153,9 @@ export class CollectionComponent implements OnInit {
     const params = this.route.snapshot.params;
     this.isReadOnly = !!data['readOnly'];
     this.isWishlist = !!data['isWishlist'];
-    this.isPlatted = !!data['isPlatted'];
     this.friendUsername = params['username'] ?? '';
     this.activeCollectionPath = data['collectionType'] ?? params['collectionType'] ?? this.route.snapshot.routeConfig?.path?.split('/').pop() ?? 'bluray';
-    this.applyDefinition(getCollectionDefinition(this.activeCollectionPath), this.isWishlist, this.isPlatted);
+    this.applyDefinition(getCollectionDefinition(this.activeCollectionPath), this.isWishlist);
     this.setVisibleCollections([this.activeCollectionPath]);
     void this.initialize();
   }
@@ -230,11 +191,7 @@ export class CollectionComponent implements OnInit {
     }
     const initial = this.isWishlist ? [] : getCollectionDefinition(this.activeCollectionPath).initialItems;
     const loaded = await this.storage.loadMovies(this.collectionKey, initial);
-    const normalized = this.isGameCollection ? this.normalizeGameIds(loaded) : loaded;
-    if (this.isGameCollection && this.gameIdsChanged(loaded, normalized)) {
-      void this.storage.saveMovies(this.collectionKey, normalized);
-    }
-    this.movies.set(normalized);
+    this.movies.set(loaded);
     this.isLoaded = true;
     this.hiddenIds = await this.storage.loadHiddenIds(this.collectionKey);
     await this.loadTagColors();
@@ -392,7 +349,6 @@ export class CollectionComponent implements OnInit {
 
   public get filtered(): Movie[] {
     let list = this.movies().filter(m => !this.hiddenIds.has(m.id));
-    if (this.isPlatted) list = list.filter(m => m.platinumed);
     const q = this.searchQuery.trim().toLowerCase();
     if (q) {
       list = list.filter(m =>
@@ -428,7 +384,7 @@ export class CollectionComponent implements OnInit {
 
   public get totalCount() { return this.movies().length; }
   public get viewTotal() {
-    return this.isPlatted ? this.movies().filter(m => m.platinumed).length : this.totalCount;
+    return this.totalCount;
   }
   public get hiddenCount() { return this.hiddenIds.size; }
 
@@ -441,11 +397,10 @@ export class CollectionComponent implements OnInit {
     this.hiddenIds = new Set();
     void this.storage.saveHiddenIds(this.collectionKey, this.hiddenIds);
   }
-  public get isGameCollection() { return this.itemLabel === 'game'; }
   public get isBookCollection() { return this.activeCollectionPath === 'books'; }
   public get isBluRayCollection() { return this.activeCollectionPath === 'bluray'; }
   public get primarySortField(): SortField { return 'id'; }
-  public get primarySortLabel() { return this.isGameCollection ? 'Order' : '#'; }
+  public get primarySortLabel() { return '#'; }
   public get searchPlaceholder() {
     if (this.isBookCollection) {
       return 'Search title, author, class, category, or notes...';
@@ -459,15 +414,6 @@ export class CollectionComponent implements OnInit {
       void this.router.navigate(['/', this.activeCollectionPath]);
     } else {
       void this.router.navigate(['/', this.activeCollectionPath + '-wishlist']);
-    }
-  }
-
-  // ── Platted ───────────────────────────────────────────────
-  public togglePlatted() {
-    if (this.isPlatted) {
-      void this.router.navigate(['/games']);
-    } else {
-      void this.router.navigate(['/games-platted']);
     }
   }
 
@@ -490,8 +436,8 @@ export class CollectionComponent implements OnInit {
 
   public switchCollection(path: string) {
     if (!path) return;
-    // Allow re-clicking the active base tab to exit wishlist/platted mode
-    if (path === this.activeCollectionPath && !this.isWishlist && !this.isPlatted) return;
+    // Allow re-clicking the active base tab to exit wishlist mode
+    if (path === this.activeCollectionPath && !this.isWishlist) return;
     if (this.isReadOnly && this.friendUsername) {
       void this.router.navigate(['/friends', this.friendUsername, path]);
     } else {
@@ -513,13 +459,12 @@ export class CollectionComponent implements OnInit {
   public openAdd() {
     const maxId = Math.max(...this.movies().map(m => m.id), 0);
     this.modalMovie = {
-      id: this.isGameCollection ? 1 : maxId + 1,
+      id: maxId + 1,
       title: '',
       notes: '',
       tags: [],
       director: '',
       releaseYear: '',
-      platinumed: this.isPlatted,
       platform: '',
       format: '',
       authorSurname: '',
@@ -545,12 +490,6 @@ export class CollectionComponent implements OnInit {
     this.editingMovieRef = null;
     this.isEditing = false;
     this.colorPickerTag = null;
-    this.modalDifficulty = null;
-    this.modalTime = null;
-    this.modalDlc = false;
-    this.modalDlcs = [];
-    this.modalCoopPartners = [];
-    this.modalNewDlcName = '';
     this.showModal = true;
     if (this.isBluRayCollection) void this.loadPosterCarousel();
   }
@@ -560,28 +499,22 @@ export class CollectionComponent implements OnInit {
     const title = this.modalMovie.title?.trim();
     if (!title) return;
     const draft = this.buildMovieDraft(title);
-    if (this.isGameCollection) {
-      this.movies.update(list => this.saveGameMovie(list, draft));
-      this.sortField = 'id';
-      this.sortDir = 'asc';
+    const movieId = this.normalizeMovieId(this.modalMovie.id);
+    if (movieId === null) {
+      this.modalError = 'Number must be a positive whole number.';
+      return;
+    }
+    if (this.isEditing) {
+      const editingMovie = this.editingMovieRef;
+      if (!editingMovie) return;
+      this.movies.update(list => list.map(m =>
+        m === editingMovie ? { ...m, ...draft, id: movieId } : m
+      ));
     } else {
-      const movieId = this.normalizeMovieId(this.modalMovie.id);
-      if (movieId === null) {
-        this.modalError = 'Number must be a positive whole number.';
-        return;
-      }
-      if (this.isEditing) {
-        const editingMovie = this.editingMovieRef;
-        if (!editingMovie) return;
-        this.movies.update(list => list.map(m =>
-          m === editingMovie ? { ...m, ...draft, id: movieId } : m
-        ));
-      } else {
-        this.movies.update(list => {
-          const nextMovie: Movie = { id: movieId, ...draft };
-          return [...list, nextMovie];
-        });
-      }
+      this.movies.update(list => {
+        const nextMovie: Movie = { id: movieId, ...draft };
+        return [...list, nextMovie];
+      });
     }
     this.save();
     this.modalTags = '';
@@ -598,8 +531,7 @@ export class CollectionComponent implements OnInit {
 
   public deleteMovie(movie: Movie) {
     this.movies.update(list => {
-      const next = this.isGameCollection ? list.filter(m => m.id !== movie.id) : list.filter(m => m !== movie);
-      return this.isGameCollection ? this.normalizeGameIds(next) : next;
+      return list.filter(m => m !== movie);
     });
     this.save();
   }
@@ -615,25 +547,13 @@ export class CollectionComponent implements OnInit {
     this.editingMovieRef = movie;
     this.isEditing = true;
     this.colorPickerTag = null;
-    this.modalDifficulty = movie.difficulty ?? null;
-    this.modalTime = movie.time ?? null;
-    this.modalDlc = !!movie.dlc;
-    this.modalDlcs = (movie.dlcs ?? []).map(d => ({ ...d, difficulty: d.difficulty ?? null, time: d.time ?? null }));
-    this.modalCoopPartners = [...(movie.coopPartners ?? [])];
-    this.modalNewDlcName = '';
     this.showModal = true;
     if (this.isBluRayCollection) void this.loadPosterCarousel();
   }
 
   public openMovieMenu(movie: Movie, menu: { toggle(e: Event): void }, event: Event) {
     event.stopPropagation();
-    const items: MenuItem[] = this.isGameCollection
-      ? [
-          { label: 'Edit game', icon: 'pi pi-pencil', command: () => this.openEdit(movie) },
-          { label: 'Move to top', icon: 'pi pi-arrow-up', command: () => this.moveToTop(movie) },
-          { label: 'Move to bottom', icon: 'pi pi-arrow-down', command: () => this.moveToBottom(movie) },
-        ]
-      : [{ label: `Edit ${this.itemLabel}`, icon: 'pi pi-pencil', command: () => this.openEdit(movie) }];
+    const items: MenuItem[] = [{ label: `Edit ${this.itemLabel}`, icon: 'pi pi-pencil', command: () => this.openEdit(movie) }];
     items.push(
       { separator: true },
       {
@@ -667,7 +587,7 @@ export class CollectionComponent implements OnInit {
     });
   }
 
-  public trackById(index: number, m: Movie) { return this.isGameCollection ? m.id : `${m.id}:${index}`; }
+  public trackById(index: number, m: Movie) { return `${m.id}:${index}`; }
 
   public bookAuthor(movie: Movie): string {
     return [movie.authorSurname, movie.authorGivenNames].filter(Boolean).join(', ');
@@ -780,59 +700,6 @@ export class CollectionComponent implements OnInit {
     this.colorPickerTag = null;
   }
 
-  // ── Drag to reorder (games) ────────────────────────────────
-  public moveToTop(movie: Movie) {
-    const list = this.movies().filter(m => m.id !== movie.id);
-    list.unshift({ ...movie });
-    this.movies.set(this.normalizeGameIds(list));
-    this.save();
-  }
-
-  public moveToBottom(movie: Movie) {
-    const list = this.movies().filter(m => m.id !== movie.id);
-    list.push({ ...movie });
-    this.movies.set(this.normalizeGameIds(list));
-    this.save();
-  }
-
-  public onDragStart(event: DragEvent, filteredIndex: number) {
-    this.draggingIndex = filteredIndex;
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-  }
-
-  public onDragOver(event: DragEvent, filteredIndex: number) {
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    this.dragOverIndex = filteredIndex;
-  }
-
-  public onDrop(event: DragEvent, toIndex: number) {
-    event.preventDefault();
-    if (this.draggingIndex === null || this.draggingIndex === toIndex) {
-      this.draggingIndex = null;
-      this.dragOverIndex = null;
-      return;
-    }
-    const filtered = this.filtered;
-    const fromMovie = filtered[this.draggingIndex];
-    const toMovie = filtered[toIndex];
-    if (!fromMovie || !toMovie) { this.draggingIndex = null; this.dragOverIndex = null; return; }
-    const list = [...this.movies()];
-    const fromIdx = list.findIndex(m => m.id === fromMovie.id);
-    const toIdx = list.findIndex(m => m.id === toMovie.id);
-    if (fromIdx === -1 || toIdx === -1) { this.draggingIndex = null; this.dragOverIndex = null; return; }
-    const [item] = list.splice(fromIdx, 1);
-    list.splice(toIdx, 0, item);
-    this.movies.set(this.normalizeGameIds(list));
-    this.save();
-    this.draggingIndex = null;
-    this.dragOverIndex = null;
-  }
-
-  public onDragEnd() {
-    this.draggingIndex = null;
-    this.dragOverIndex = null;
-  }
 
   // ── Blu-ray diary helpers ─────────────────────────────────
   public setBluraySubTab(tab: 'collection' | 'diary') {
@@ -1098,16 +965,12 @@ export class CollectionComponent implements OnInit {
       : this.collectionKey;
   }
 
-  private applyDefinition(definition: CollectionDefinition, isWishlist = false, isPlatted = false) {
+  private applyDefinition(definition: CollectionDefinition, isWishlist = false) {
     this.activeCollectionPath = definition.path;
     if (isWishlist) {
       this.collectionKey = `${definition.type}-wishlist`;
       this.collectionTitle = `${definition.title} — Wishlist`;
       this.collectionIcon = 'pi-heart';
-    } else if (isPlatted) {
-      this.collectionKey = `${definition.type}-collection`;
-      this.collectionTitle = `${definition.title} — Platted`;
-      this.collectionIcon = 'pi-trophy';
     } else {
       this.collectionKey = `${definition.type}-collection`;
       this.collectionTitle = definition.title;
@@ -1150,21 +1013,6 @@ export class CollectionComponent implements OnInit {
       };
     }
 
-    if (this.isGameCollection) {
-      return {
-        title,
-        notes: this.normalizeText(this.modalMovie.notes),
-        platform: this.normalizeText(this.modalMovie.platform),
-        format: this.normalizeFormat(this.modalMovie.format),
-        platinumed: !!this.modalMovie.platinumed,
-        tags: this.parseTags(this.modalTags),
-        difficulty: this.modalDifficulty,
-        time: this.modalTime,
-        dlc: this.modalDlc,
-        dlcs: [...this.modalDlcs],
-        coopPartners: [...this.modalCoopPartners],
-      };
-    }
 
     return {
       title,
@@ -1208,214 +1056,5 @@ export class CollectionComponent implements OnInit {
       tags.push(tag);
     }
     return tags;
-  }
-
-  private saveGameMovie(list: Movie[], draft: Omit<Movie, 'id'>) {
-    const targetPosition = this.normalizeGamePosition(this.modalMovie.id, list.length + (this.isEditing ? 0 : 1));
-
-    if (this.isEditing && this.editingMovieId !== null) {
-      const currentMovie = list.find(movie => movie.id === this.editingMovieId);
-      if (!currentMovie) return list;
-      const next = list.filter(movie => movie.id !== this.editingMovieId);
-      next.splice(targetPosition - 1, 0, { ...currentMovie, ...draft, id: targetPosition });
-      return this.normalizeGameIds(next);
-    }
-
-    const next = [...list];
-    next.splice(targetPosition - 1, 0, { id: targetPosition, ...draft });
-    return this.normalizeGameIds(next);
-  }
-
-  private normalizeGamePosition(value: unknown, maxPosition: number) {
-    const numeric = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(numeric)) return maxPosition;
-    return Math.min(Math.max(Math.round(numeric), 1), maxPosition);
-  }
-
-  private normalizeGameIds(list: Movie[]) {
-    return list.map((movie, index) => ({
-      id: index + 1,
-      title: movie.title,
-      notes: this.normalizeText(movie.notes),
-      tags: Array.isArray(movie.tags) ? movie.tags.filter(tag => typeof tag === 'string' && tag.trim()).map(tag => tag.trim()) : [],
-      platform: this.normalizeText(movie.platform),
-      format: this.normalizeFormat(movie.format),
-      platinumed: !!movie.platinumed,
-      difficulty: typeof movie.difficulty === 'number' ? movie.difficulty : null,
-      time: typeof movie.time === 'number' ? movie.time : null,
-      dlc: !!movie.dlc,
-      dlcs: Array.isArray(movie.dlcs) ? movie.dlcs.map(d => ({
-        name: String(d.name ?? ''),
-        owned: !!d.owned,
-        difficulty: typeof d.difficulty === 'number' ? d.difficulty : null,
-        time: typeof d.time === 'number' ? d.time : null,
-      })) : [],
-      coopPartners: Array.isArray(movie.coopPartners) ? movie.coopPartners.filter(p => typeof p === 'string') : [],
-    }));
-  }
-
-  private gameIdsChanged(original: Movie[], normalized: Movie[]) {
-    return original.length !== normalized.length || original.some((movie, index) =>
-      movie.id !== normalized[index]?.id
-    );
-  }
-
-  // ── Game tracker — brush tagging ────────────────────────
-  public toggleBrush(label: string) {
-    this.activeBrush = this.activeBrush === label ? null : label;
-  }
-
-  public handleGameCardBrushClick(movie: Movie, event: Event) {
-    if (!this.activeBrush || this.isReadOnly) return;
-    const target = event.target as HTMLElement;
-    if (target.closest('.item-actions')) return;
-    event.stopPropagation();
-    const tags = [...(movie.tags ?? [])];
-    const idx = tags.indexOf(this.activeBrush);
-    if (idx >= 0) tags.splice(idx, 1); else tags.push(this.activeBrush);
-    this.movies.update(list => list.map(m => m.id === movie.id ? { ...m, tags } : m));
-    this.save();
-  }
-
-  public get gameProgress(): { tagged: number; total: number } {
-    if (!this.activeBrush) return { tagged: 0, total: 0 };
-    const all = this.movies();
-    return { tagged: all.filter(m => (m.tags ?? []).includes(this.activeBrush!)).length, total: all.length };
-  }
-
-  public bucketCount(label: string): number {
-    return this.movies().filter(m => (m.tags ?? []).includes(label)).length;
-  }
-
-  // ── Game tracker — color helpers ────────────────────────
-  public diffColor(d: number | null): { bg: string; text: string; border: string } {
-    if (d == null) return { bg: 'rgba(255,255,255,0.05)', text: '#7a7b9a', border: 'rgba(255,255,255,0.1)' };
-    if (d <= 3) return { bg: 'rgba(34,197,94,0.12)',   text: '#4ade80', border: 'rgba(34,197,94,0.4)'  };
-    if (d <= 5) return { bg: 'rgba(234,179,8,0.12)',   text: '#fbbf24', border: 'rgba(234,179,8,0.4)'  };
-    if (d <= 7) return { bg: 'rgba(249,115,22,0.12)',  text: '#fb923c', border: 'rgba(249,115,22,0.4)' };
-    return              { bg: 'rgba(239,68,68,0.12)',   text: '#f87171', border: 'rgba(239,68,68,0.4)'  };
-  }
-
-  public timeColor(h: number | null): { bg: string; text: string; border: string } {
-    if (h == null) return { bg: 'rgba(255,255,255,0.05)', text: '#7a7b9a', border: 'rgba(255,255,255,0.1)' };
-    if (h <= 15) return { bg: 'rgba(34,197,94,0.12)',  text: '#4ade80', border: 'rgba(34,197,94,0.4)'  };
-    if (h <= 25) return { bg: 'rgba(234,179,8,0.12)',  text: '#fbbf24', border: 'rgba(234,179,8,0.4)'  };
-    if (h <= 35) return { bg: 'rgba(249,115,22,0.12)', text: '#fb923c', border: 'rgba(249,115,22,0.4)' };
-    return              { bg: 'rgba(239,68,68,0.12)',  text: '#f87171', border: 'rgba(239,68,68,0.4)'  };
-  }
-
-  public ownedDlcCount(movie: Movie): number {
-    return (movie.dlcs ?? []).filter(d => d.owned).length;
-  }
-
-  // ── Game tracker — card view ──────────────────────────────
-  public gameSortMode: 'tag' | 'alpha' = 'tag';
-  public gameCoopFilter: string | null = null;
-
-  public get gameTotalProgress(): { tagged: number; total: number } {
-    const all = this.movies();
-    return { tagged: all.filter(m => (m.tags ?? []).length > 0).length, total: all.length };
-  }
-
-  public get gameFiltered(): Movie[] {
-    const base = this.filtered;
-    if (!this.gameCoopFilter) return base;
-    const cf = this.gameCoopFilter;
-    return base.filter(m => (m.coopPartners ?? []).includes(cf));
-  }
-
-  public get gameGrouped(): Array<{ label: string; bg: string; border: string; games: Movie[] }> {
-    const sections = this.gameBuckets.map(b => ({ label: b.label, bg: b.bg, border: b.border, games: [] as Movie[] }));
-    const map = new Map(sections.map(s => [s.label, s]));
-    const untagged: (typeof sections)[0] = { label: 'Untagged', bg: '#525252', border: '#3d3d3d', games: [] };
-    for (const movie of this.gameFiltered) {
-      const firstTag = (movie.tags ?? [])[0];
-      if (!firstTag) { untagged.games.push(movie); continue; }
-      const section = map.get(firstTag);
-      if (section) section.games.push(movie); else untagged.games.push(movie);
-    }
-    return [...sections, untagged].filter(s => s.games.length > 0);
-  }
-
-  public get gameAlphaSorted(): Movie[] {
-    return [...this.gameFiltered].sort((a, b) => a.title.localeCompare(b.title));
-  }
-
-  public getBucketBg(label: string): string {
-    return this.gameBuckets.find(b => b.label === label)?.bg ?? '#64748b';
-  }
-
-  public hasGameChips(movie: Movie): boolean {
-    return movie.difficulty != null || movie.time != null ||
-      (movie.dlcs?.length ?? 0) > 0 || (movie.coopPartners?.length ?? 0) > 0;
-  }
-
-  public removeTagFromCard(movie: Movie, tag: string): void {
-    const tags = (movie.tags ?? []).filter(t => t !== tag);
-    this.movies.update(list => list.map(m => m.id === movie.id ? { ...m, tags } : m));
-    void this.save();
-  }
-
-  // ── Game tracker — modal DLC / co-op helpers ────────────
-  public toggleModalCoopPartner(partner: string) {
-    const idx = this.modalCoopPartners.indexOf(partner);
-    if (idx >= 0) this.modalCoopPartners = this.modalCoopPartners.filter(p => p !== partner);
-    else this.modalCoopPartners = [...this.modalCoopPartners, partner];
-  }
-
-  public addModalDlc() {
-    const name = this.modalNewDlcName.trim();
-    if (!name) return;
-    this.modalDlcs = [...this.modalDlcs, { name, owned: false, difficulty: null, time: null }];
-    this.modalNewDlcName = '';
-  }
-
-  public removeModalDlc(index: number) {
-    this.modalDlcs = this.modalDlcs.filter((_, i) => i !== index);
-  }
-
-  public toggleModalDlcOwned(index: number) {
-    this.modalDlcs = this.modalDlcs.map((d, i) => i === index ? { ...d, owned: !d.owned } : d);
-  }
-
-  // ── Export helpers ───────────────────────────────────────
-  public exportGamesCsv() {
-    const rows = [['#', 'Title', 'Platform', 'Format', 'Platinumed', 'Difficulty', 'Time (h)', 'Buckets', 'Co-op', 'Notes']];
-    for (const g of this.filtered) {
-      const buckets = (g.tags ?? []).filter(t => GAME_BUCKETS.some(b => b.label === t)).join('; ');
-      const coop = (g.coopPartners ?? []).join(', ');
-      rows.push([String(g.id), g.title, g.platform ?? '', g.format ?? '', g.platinumed ? 'Yes' : 'No',
-        g.difficulty != null ? String(g.difficulty) : '', g.time != null ? String(g.time) : '', buckets, coop, g.notes ?? '']);
-    }
-    this.downloadFile('games.csv', rows.map(r => r.map(c => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n'), 'text/csv');
-  }
-
-  private downloadFile(filename: string, content: string, mimeType: string) {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename; a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  // ── Backup & sync ────────────────────────────────────────
-  public exportGamesBackup() {
-    this.downloadFile('games-backup.json', JSON.stringify({ version: 1, games: this.movies() }, null, 2), 'application/json');
-  }
-
-  public importGamesBackup() {
-    this.backupImportError = '';
-    try {
-      const parsed = JSON.parse(this.backupImportText);
-      const games = Array.isArray(parsed.games) ? parsed.games : Array.isArray(parsed) ? parsed : null;
-      if (!games) { this.backupImportError = 'Invalid format — expected { games: [...] }'; return; }
-      const validated = games.filter((g: any) => g && typeof g.title === 'string');
-      this.movies.set(this.normalizeGameIds(validated));
-      this.save();
-      this.backupImportText = '';
-      this.showBackupModal = false;
-    } catch {
-      this.backupImportError = 'Invalid JSON. Please check the format.';
-    }
   }
 }
