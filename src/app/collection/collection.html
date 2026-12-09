@@ -100,7 +100,7 @@
       <input
         class="search-input"
         type="text"
-        *ngIf="!isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary') && !(isGameCollection && !isWishlist && gamesSubTab() === 'platlog')"
+        *ngIf="!isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary')"
         [placeholder]="searchPlaceholder"
         [(ngModel)]="searchQuery"
       />
@@ -118,14 +118,7 @@
         placeholder="Search diary…"
         [(ngModel)]="diarySearch"
       />
-      <input
-        class="search-input"
-        type="text"
-        *ngIf="isGameCollection && !isWishlist && gamesSubTab() === 'platlog'"
-        placeholder="Search plat log…"
-        [(ngModel)]="platLogSearch"
-      />
-      <button *ngIf="!isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary') && !(isGameCollection && !isWishlist && gamesSubTab() === 'platlog') && searchQuery" class="clear-btn" (click)="searchQuery = ''" aria-label="Clear">
+      <button *ngIf="!isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary') && searchQuery" class="clear-btn" (click)="searchQuery = ''" aria-label="Clear">
         <i class="pi pi-times"></i>
       </button>
       <button *ngIf="isMusicCollection && cdSearch" class="clear-btn" (click)="cdSearch = ''" aria-label="Clear">
@@ -134,11 +127,8 @@
       <button *ngIf="isBluRayCollection && bluraySubTab() === 'diary' && diarySearch" class="clear-btn" (click)="diarySearch = ''" aria-label="Clear">
         <i class="pi pi-times"></i>
       </button>
-      <button *ngIf="isGameCollection && !isWishlist && gamesSubTab() === 'platlog' && platLogSearch" class="clear-btn" (click)="platLogSearch = ''" aria-label="Clear">
-        <i class="pi pi-times"></i>
-      </button>
     </div>
-    <div class="toolbar-actions" *ngIf="!isReadOnly && !isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary') && !(isGameCollection && !isWishlist && gamesSubTab() === 'platlog')">
+    <div class="toolbar-actions" *ngIf="!isReadOnly && !isMusicCollection && !(isBluRayCollection && bluraySubTab() === 'diary')">
       <button *ngIf="hiddenCount > 0" class="ghost-btn" type="button" (click)="unhideAll()">
         <i class="pi pi-eye"></i>
         Unhide ({{ hiddenCount }})
@@ -158,12 +148,6 @@
     </div>
     <div class="toolbar-actions" *ngIf="!isReadOnly && isBluRayCollection && bluraySubTab() === 'diary'">
       <p-button label="Add Entry" icon="pi pi-plus" styleClass="add-btn" (onClick)="openAddDiary()"></p-button>
-    </div>
-    <div class="toolbar-actions" *ngIf="!isReadOnly && isGameCollection && !isWishlist && gamesSubTab() === 'platlog'">
-      <button class="ghost-btn" type="button" (click)="exportPlatsCsv()">
-        <i class="pi pi-download"></i> CSV
-      </button>
-      <p-button label="Add Plat" icon="pi pi-plus" styleClass="add-btn" (onClick)="openAddPlat()"></p-button>
     </div>
   </div>
 
@@ -507,163 +491,8 @@
 
   </ng-container><!-- /diary -->
 
-  <!-- Games sub-nav (Collection / Plat Log) -->
-  <ng-container *ngIf="isGameCollection && !isWishlist">
-    <nav class="cd-subnav">
-      <button class="cd-subtab" [class.is-active]="gamesSubTab() === 'collection'" (click)="setGamesSubTab('collection')">
-        <i class="pi pi-gamepad"></i> Collection
-        <span class="cd-subtab-count" *ngIf="movies().length">{{ movies().length }}</span>
-      </button>
-      <button class="cd-subtab" [class.is-active]="gamesSubTab() === 'platlog'" (click)="setGamesSubTab('platlog')">
-        <i class="pi pi-trophy"></i> Plat Log
-        <span class="cd-subtab-count" *ngIf="platLogTotal">{{ platLogTotal }}</span>
-      </button>
-    </nav>
-  </ng-container>
-
-  <!-- ── Games plat log view ──────────────────────────────────── -->
-  <ng-container *ngIf="isGameCollection && !isWishlist && gamesSubTab() === 'platlog'">
-
-    <!-- Filter bar: year, source, sort -->
-    <div class="cd-filter-bar">
-      <div class="cd-filter-group" *ngIf="platLogYears.length > 1">
-        <span class="cd-filter-label">Year</span>
-        <div class="cd-filter-chips">
-          <button class="cd-chip" [class.is-active]="platLogYearFilter === null" (click)="platLogYearFilter = null">All</button>
-          <button class="cd-chip" *ngFor="let year of platLogYears" [class.is-active]="platLogYearFilter === year" (click)="platLogYearFilter = year">{{ year }}</button>
-        </div>
-      </div>
-      <div class="cd-filter-group">
-        <span class="cd-filter-label">Source</span>
-        <div class="cd-filter-chips">
-          <button class="cd-chip" [class.is-active]="platLogSourceFilter === null" (click)="platLogSourceFilter = null">All</button>
-          <button class="cd-chip cd-chip--ps3" [class.is-active]="platLogSourceFilter === 'PS3'" (click)="platLogSourceFilter = 'PS3'">PS3</button>
-          <button class="cd-chip cd-chip--ps4" [class.is-active]="platLogSourceFilter === 'PS4'" (click)="platLogSourceFilter = 'PS4'">PS4</button>
-          <button class="cd-chip cd-chip--ps5" [class.is-active]="platLogSourceFilter === 'PS5'" (click)="platLogSourceFilter = 'PS5'">PS5</button>
-        </div>
-      </div>
-      <div class="cd-filter-group">
-        <span class="cd-filter-label">Order</span>
-        <div class="cd-filter-chips">
-          <button class="cd-chip" [class.is-active]="platLogSortDir === 'desc'" (click)="platLogSortDir = 'desc'">Newest first</button>
-          <button class="cd-chip" [class.is-active]="platLogSortDir === 'asc'" (click)="platLogSortDir = 'asc'">Oldest first</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Co-op partner filter -->
-    <div class="plat-partner-bar" *ngIf="platLogPartners.length > 0">
-      <span class="cd-filter-label">With</span>
-      <button class="cd-chip" [class.is-active]="platLogPartnerFilter === null" (click)="platLogPartnerFilter = null">All</button>
-      <button class="cd-chip" *ngFor="let p of platLogPartners" [class.is-active]="platLogPartnerFilter === p" (click)="platLogPartnerFilter = p">{{ p }}</button>
-    </div>
-
-    <!-- Loading -->
-    <div class="empty-state" *ngIf="!platLogLoaded">
-      <i class="pi pi-spin pi-spinner"></i>
-      <span>Loading plat log…</span>
-    </div>
-
-    <!-- Result count -->
-    <div class="result-count" *ngIf="platLogLoaded && (platLogSearch || platLogYearFilter || platLogSourceFilter || platLogPartnerFilter)">
-      {{ filteredPlatLogEntries.length }} of {{ platLogTotal }} plats
-    </div>
-
-    <!-- Empty -->
-    <div class="empty-state" *ngIf="platLogLoaded && filteredPlatLogEntries.length === 0">
-      <i class="pi pi-search"></i>
-      <span>No plats match the current filters</span>
-    </div>
-
-    <!-- Plat rows -->
-    <div class="plat-row" *ngFor="let e of filteredPlatLogEntries">
-      <span class="plat-no">#{{ e.no }}</span>
-      <span class="plat-date">{{ e.date }}</span>
-      <div class="plat-body">
-        <span class="plat-title">{{ e.title }}</span>
-        <div class="plat-badges">
-          <span class="plat-badge" [ngClass]="'plat-badge--' + e.source.toLowerCase()">{{ e.source }}</span>
-          <span class="plat-badge plat-badge--coop" *ngIf="e.coop">{{ e.coop }}</span>
-        </div>
-      </div>
-      <div class="plat-actions" *ngIf="!isReadOnly">
-        <button type="button" class="icon-btn" title="Delete" (click)="confirmDeletePlat(e, $event)">
-          <i class="pi pi-trash"></i>
-        </button>
-      </div>
-    </div>
-
-    <!-- PSN sync card -->
-    <div class="psn-sync-card" *ngIf="!isReadOnly">
-      <div class="psn-sync-header">
-        <span class="psn-sync-title"><i class="pi pi-cloud-download"></i> PSN Sync</span>
-        <span class="psn-sync-status psn-sync-status--connected" *ngIf="platLogPsnConnected">
-          <i class="pi pi-check-circle"></i> Connected
-        </span>
-        <span class="psn-sync-status psn-sync-status--none" *ngIf="!platLogPsnConnected">
-          <i class="pi pi-circle"></i> Not linked
-        </span>
-      </div>
-
-      <!-- Access token input (shown when not yet connected, or re-linking) -->
-      <div class="psn-npsso-section" *ngIf="!platLogPsnConnected">
-        <div class="psn-instructions">
-          <span>Get your <strong>NPSSO token</strong> — it takes 10 seconds:</span>
-          <ol class="psn-steps">
-            <li>Sign in at <a href="https://www.playstation.com" target="_blank" rel="noopener">playstation.com</a></li>
-            <li>In the same browser, open a new tab and go to:<br><code>https://ca.account.sony.com/api/v1/ssocookie</code></li>
-            <li>You'll see JSON like <code>&#123;"npsso":"ABC123..."&#125;</code> — copy the value</li>
-          </ol>
-        </div>
-        <div class="psn-npsso-row">
-          <input
-            type="password"
-            class="psn-npsso-input"
-            placeholder="Paste NPSSO token…"
-            [(ngModel)]="platLogPsnNpsso"
-            autocomplete="off"
-          />
-          <p-button
-            label="Link &amp; Sync"
-            icon="pi pi-link"
-            styleClass="add-btn"
-            [loading]="platLogPsnSyncing"
-            [disabled]="!platLogPsnNpsso.trim()"
-            (onClick)="syncPsn()"
-          ></p-button>
-        </div>
-      </div>
-
-      <!-- Sync button when already connected -->
-      <div class="psn-connected-section" *ngIf="platLogPsnConnected">
-        <p-button
-          label="Sync Now"
-          icon="pi pi-refresh"
-          styleClass="ghost-btn psn-sync-btn"
-          [loading]="platLogPsnSyncing"
-          (onClick)="syncPsn()"
-        ></p-button>
-        <button class="psn-relink-btn" type="button" (click)="platLogPsnConnected = false" title="Paste a fresh access token">
-          Re-link
-        </button>
-      </div>
-
-      <!-- Error -->
-      <div class="psn-error" *ngIf="platLogPsnError">
-        <i class="pi pi-exclamation-triangle"></i> {{ platLogPsnError }}
-      </div>
-
-      <!-- Result -->
-      <div class="psn-result" *ngIf="platLogPsnSyncResult">
-        <i class="pi pi-check"></i>
-        Synced <strong>{{ platLogPsnSyncResult.total }} plat{{ platLogPsnSyncResult.total === 1 ? '' : 's' }}</strong> from PSN
-      </div>
-    </div>
-
-  </ng-container><!-- /platlog -->
-
   <!-- Games card grid (collection only) -->
-  <ng-container *ngIf="isGameCollection && !isWishlist && gamesSubTab() === 'collection'">
+  <ng-container *ngIf="isGameCollection && !isWishlist">
 
     <!-- Progress bar -->
     <div class="game-progress-row">
@@ -1088,45 +917,6 @@
         </button>
       </div>
       <div class="error-banner" *ngIf="diaryModalError">{{ diaryModalError }}</div>
-    </div>
-  </div>
-
-  <!-- Add Plat Modal -->
-  <div class="modal-backdrop" *ngIf="showPlatModal" (click)="closePlatModal()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>Add Plat</h2>
-        <button class="modal-close" (click)="closePlatModal()"><i class="pi pi-times"></i></button>
-      </div>
-
-      <div class="form-group">
-        <label>Title</label>
-        <input type="text" [(ngModel)]="platModalTitle" placeholder="Game title…" autofocus />
-      </div>
-      <div class="form-group">
-        <label>Date</label>
-        <input type="date" [(ngModel)]="platModalDate" />
-      </div>
-      <div class="form-group">
-        <label>Source</label>
-        <div class="format-btns">
-          <button type="button" class="format-btn" [class.active]="platModalSource === 'PS5'" (click)="platModalSource = 'PS5'">PS5</button>
-          <button type="button" class="format-btn" [class.active]="platModalSource === 'PS4'" (click)="platModalSource = 'PS4'">PS4</button>
-          <button type="button" class="format-btn" [class.active]="platModalSource === 'PS3'" (click)="platModalSource = 'PS3'">PS3</button>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Co-op (optional)</label>
-        <input type="text" [(ngModel)]="platModalCoop" placeholder="e.g. Cal & Fin" />
-      </div>
-
-      <div class="modal-actions">
-        <button class="btn btn-ghost" (click)="closePlatModal()">Cancel</button>
-        <button class="btn btn-primary" (click)="savePlatEntry()" [disabled]="platModalSaving || !platModalTitle.trim()">
-          {{ platModalSaving ? 'Saving…' : 'Add Plat' }}
-        </button>
-      </div>
-      <div class="error-banner" *ngIf="platModalError">{{ platModalError }}</div>
     </div>
   </div>
 
