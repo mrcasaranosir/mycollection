@@ -6,16 +6,8 @@ import { Profile, ProfileService } from '../profile.service';
 import { SupabaseService } from '../supabase.service';
 import { AuthRoleService } from '../auth-role.service';
 import { SuggestionService, FeatureSuggestion, SuggestionStatus } from '../suggestion.service';
-import { FriendsService, Friendship } from '../friends.service';
-import { MessagesService, ChatMessage } from '../messages.service';
 import { EmailNotificationsService } from '../email-notifications.service';
 import { normalizeEnabledCollections } from '../collection-types';
-
-interface UnreadConversation {
-  username: string;
-  count: number;
-  latestMessage: string;
-}
 
 const MIN_SUGGESTION_TITLE_LENGTH = 3;
 const MIN_SUGGESTION_BODY_LENGTH = 10;
@@ -41,8 +33,6 @@ export class NotificationsComponent implements OnInit {
 
   public ownSuggestions: FeatureSuggestion[] = [];
   public adminSuggestions: FeatureSuggestion[] = [];
-  public pendingRequests: Friendship[] = [];
-  public unreadMessages: ChatMessage[] = [];
 
   public readonly adminStatuses: SuggestionStatus[] = ['new', 'reviewing', 'planned', 'done', 'dismissed'];
 
@@ -52,8 +42,6 @@ export class NotificationsComponent implements OnInit {
     private profileService: ProfileService,
     private authRoles: AuthRoleService,
     private suggestionService: SuggestionService,
-    private friendsService: FriendsService,
-    private messagesService: MessagesService,
     private emailNotifications: EmailNotificationsService,
     private cdr: ChangeDetectorRef,
     private zone: NgZone
@@ -166,39 +154,9 @@ export class NotificationsComponent implements OnInit {
     }
   }
 
-  public openRequests() {
-    void this.router.navigate(['/friends'], { queryParams: { tab: 'requests' } });
-  }
-
-  public openChat(username: string) {
-    void this.router.navigate(['/friends'], { queryParams: { chat: username } });
-  }
-
   public goBack() {
     const path = normalizeEnabledCollections(this.currentProfile?.enabled_collections)[0];
     void this.router.navigate(['/', path]);
-  }
-
-  public get unreadMessageConversations(): UnreadConversation[] {
-    const bySender = new Map<string, UnreadConversation>();
-
-    for (const message of this.unreadMessages) {
-      const username = message.sender?.username ?? 'Unknown user';
-      const existing = bySender.get(username);
-
-      if (existing) {
-        existing.count += 1;
-        continue;
-      }
-
-      bySender.set(username, {
-        username,
-        count: 1,
-        latestMessage: message.body
-      });
-    }
-
-    return [...bySender.values()];
   }
 
   public get adminNewSuggestionCount() {
@@ -227,11 +185,7 @@ export class NotificationsComponent implements OnInit {
       return;
     }
 
-    const [ownSuggestions, pendingRequests, unreadMessages] = await Promise.all([
-      this.suggestionService.listOwn(this.auth0Id),
-      this.friendsService.getPendingReceived(this.currentProfile.id),
-      this.messagesService.getUnreadIncoming(this.currentProfile.id),
-    ]);
+    const ownSuggestions = await this.suggestionService.listOwn(this.auth0Id);
 
     let adminSuggestions: FeatureSuggestion[] = [];
     if (this.isAdmin) {
@@ -245,8 +199,6 @@ export class NotificationsComponent implements OnInit {
 
     this.syncView(() => {
       this.ownSuggestions = ownSuggestions;
-      this.pendingRequests = pendingRequests;
-      this.unreadMessages = unreadMessages;
       this.adminSuggestions = adminSuggestions;
     });
   }
@@ -262,9 +214,6 @@ export class NotificationsComponent implements OnInit {
       return 'Supabase feature_suggestions table is missing. Run the README SQL.';
     }
 
-    if (message.includes('friend_messages table')) {
-      return 'Supabase friend_messages table is missing. Run the README SQL.';
-    }
 
     return error.message || fallback;
   }

@@ -17,7 +17,7 @@ const DEFAULT_CONFIG: RuntimeConfig = {
 
 /**
  * Shared Supabase client authenticated via Auth0 ID token.
- * Used by CollectionStorageService, ProfileService and FriendsService.
+ * Used by CollectionStorageService, and ProfileService.
  */
 @Injectable({ providedIn: 'root' })
 export class SupabaseService {

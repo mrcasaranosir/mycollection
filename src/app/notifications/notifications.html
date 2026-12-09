@@ -7,7 +7,7 @@
       <p class="eyebrow">Notifications</p>
       <h1>Updates and Suggestions</h1>
       <p class="subcopy">
-        Track incoming chat and friend activity, and send ideas for improving the site.
+        Send ideas for improving the site and track their progress.
       </p>
     </div>
   </header>
@@ -17,17 +17,7 @@
   <ng-container *ngIf="!loading">
     <div class="error-banner" *ngIf="error">{{ error }}</div>
 
-    <section class="panel status-panel">
-      <div class="status-card">
-        <span class="status-label">Friend requests</span>
-        <strong>{{ pendingRequests.length }}</strong>
-        <button type="button" class="status-link" (click)="openRequests()">Open requests</button>
-      </div>
-      <div class="status-card">
-        <span class="status-label">Unread chats</span>
-        <strong>{{ unreadMessages.length }}</strong>
-        <span class="status-hint">Unread messages from friends</span>
-      </div>
+    <section class="panel status-panel" *ngIf="isAdmin">
       <div class="status-card" *ngIf="isAdmin">
         <span class="status-label">Admin inbox</span>
         <strong>{{ adminNewSuggestionCount }}</strong>
@@ -80,31 +70,6 @@
       </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <p class="eyebrow">Unread Chat</p>
-          <h2>Conversations needing attention</h2>
-        </div>
-      </div>
-
-      <div class="empty" *ngIf="unreadMessageConversations.length === 0">
-        No unread messages right now.
-      </div>
-
-      <div class="list" *ngIf="unreadMessageConversations.length > 0">
-        <article class="list-row" *ngFor="let conversation of unreadMessageConversations">
-          <div class="list-copy">
-            <strong>{{ conversation.username }}</strong>
-            <p>{{ conversation.latestMessage }}</p>
-          </div>
-          <div class="list-actions">
-            <span class="count-pill">{{ conversation.count }}</span>
-            <button type="button" class="secondary-btn" (click)="openChat(conversation.username)">Open chat</button>
-          </div>
-        </article>
-      </div>
-    </section>
 
     <section class="panel">
       <div class="panel-head">

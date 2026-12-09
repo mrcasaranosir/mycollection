@@ -11,29 +11,6 @@ type NotificationEmailPayload =
       type: 'suggestion_status_changed';
       suggestionId: string;
       actionUrl: string;
-    }
-  | {
-      type: 'friend_request_sent';
-      friendshipId: string;
-      actionUrl: string;
-    }
-  | {
-      type: 'friend_request_accepted';
-      friendshipId: string;
-      actionUrl: string;
-    }
-  | {
-      type: 'friend_request_declined';
-      requesterProfileId: string;
-      recipientProfileId: string;
-      actionUrl: string;
-    }
-  | {
-      type: 'chat_message_received';
-      friendshipId: string;
-      recipientProfileId: string;
-      bodyPreview: string;
-      actionUrl: string;
     };
 
 @Injectable({ providedIn: 'root' })
@@ -52,50 +29,6 @@ export class EmailNotificationsService {
     await this.invoke({
       type: 'suggestion_status_changed',
       suggestionId,
-      actionUrl
-    });
-  }
-
-  public async notifyFriendRequestSent(friendshipId: string, actionUrl: string): Promise<void> {
-    await this.invoke({
-      type: 'friend_request_sent',
-      friendshipId,
-      actionUrl
-    });
-  }
-
-  public async notifyFriendRequestAccepted(friendshipId: string, actionUrl: string): Promise<void> {
-    await this.invoke({
-      type: 'friend_request_accepted',
-      friendshipId,
-      actionUrl
-    });
-  }
-
-  public async notifyFriendRequestDeclined(
-    requesterProfileId: string,
-    recipientProfileId: string,
-    actionUrl: string
-  ): Promise<void> {
-    await this.invoke({
-      type: 'friend_request_declined',
-      requesterProfileId,
-      recipientProfileId,
-      actionUrl
-    });
-  }
-
-  public async notifyChatMessageReceived(
-    friendshipId: string,
-    recipientProfileId: string,
-    bodyPreview: string,
-    actionUrl: string
-  ): Promise<void> {
-    await this.invoke({
-      type: 'chat_message_received',
-      friendshipId,
-      recipientProfileId,
-      bodyPreview: bodyPreview.trim().slice(0, 280),
       actionUrl
     });
   }

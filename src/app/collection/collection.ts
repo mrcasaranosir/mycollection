@@ -62,10 +62,7 @@ export class CollectionComponent implements OnInit {
   public movieMenuItems: MenuItem[] = [];
   public rsMenuItems: MenuItem[] = [];
 
-  // friend view
   public isReadOnly = false;
-  public friendUsername = '';
-  public friendDisplayName = '';
   public loadError = '';
 
   public hiddenIds = new Set<number>();
@@ -151,9 +148,7 @@ export class CollectionComponent implements OnInit {
   public ngOnInit() {
     const data = this.route.snapshot.data;
     const params = this.route.snapshot.params;
-    this.isReadOnly = !!data['readOnly'];
     this.isWishlist = !!data['isWishlist'];
-    this.friendUsername = params['username'] ?? '';
     this.activeCollectionPath = data['collectionType'] ?? params['collectionType'] ?? this.route.snapshot.routeConfig?.path?.split('/').pop() ?? 'bluray';
     this.applyDefinition(getCollectionDefinition(this.activeCollectionPath), this.isWishlist);
     this.setVisibleCollections([this.activeCollectionPath]);
@@ -161,28 +156,6 @@ export class CollectionComponent implements OnInit {
   }
 
   private async initialize() {
-    if (this.isReadOnly && this.friendUsername) {
-      try {
-        const profile = await this.profileService.getByUsername(this.friendUsername);
-        if (profile) {
-          this.friendDisplayName = profile.username;
-          this.setVisibleCollections(profile.enabled_collections);
-          if (!this.isCollectionVisible(this.activeCollectionPath)) {
-            void this.router.navigate(['/friends', this.friendUsername, this.collections[0]?.path ?? 'bluray']);
-            return;
-          }
-          const loaded = await this.storage.loadMoviesForUser(profile.auth0_id, this.collectionKey);
-          this.movies.set(loaded);
-        } else {
-          this.loadError = 'Friend profile was not found.';
-        }
-      } catch (error) {
-        console.warn('Failed to load friend collection', error);
-        this.loadError = 'Friend collections are blocked until the accepted-friends read policy is added in Supabase.';
-      }
-      this.isLoaded = true;
-      return;
-    }
     const profile = this.profileService.current() ?? await this.profileService.loadForCurrentUser();
     this.setVisibleCollections(profile?.enabled_collections);
     if (!this.isCollectionVisible(this.activeCollectionPath)) {
@@ -418,9 +391,6 @@ export class CollectionComponent implements OnInit {
   }
 
   // ── Navigation ────────────────────────────────────────────
-  public goToFriends() {
-    void this.router.navigate(['/friends']);
-  }
 
   public toggleAccountMenu() { this.accountMenuOpen = !this.accountMenuOpen; }
   public closeAccountMenu()  { this.accountMenuOpen = false; }
@@ -438,11 +408,7 @@ export class CollectionComponent implements OnInit {
     if (!path) return;
     // Allow re-clicking the active base tab to exit wishlist mode
     if (path === this.activeCollectionPath && !this.isWishlist) return;
-    if (this.isReadOnly && this.friendUsername) {
-      void this.router.navigate(['/friends', this.friendUsername, path]);
-    } else {
-      void this.router.navigate(['/', path]);
-    }
+    void this.router.navigate(['/', path]);
   }
 
   // ── Sort ──────────────────────────────────────────────────

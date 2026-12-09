@@ -70,22 +70,6 @@ export class CollectionStorageService {
     }
   }
 
-  /** Load another user's collection (read-only, for friend view). */
-  public async loadMoviesForUser(ownerUserId: string, collectionKey: string): Promise<Movie[]> {
-    await this.initialize();
-    if (!this.client) return [];
-    const { data, error } = await this.client
-      .from(this.config.stateTable)
-      .select('movies')
-      .eq('owner_user_id', ownerUserId)
-      .eq('collection_key', collectionKey)
-      .maybeSingle();
-    if (error) {
-      throw error;
-    }
-    return this.isMovieArray(data?.['movies']) ? data!['movies'] : [];
-  }
-
   public async loadTagColors(collectionKey: string): Promise<Record<string, unknown>> {
     await this.initialize();
     const authIdentity = await this.getAuthIdentity();

@@ -36,14 +36,6 @@
         <i class="pi" [ngClass]="isWishlist ? 'pi-list' : 'pi-heart'"></i>
         <span>{{ isWishlist ? 'Collection' : 'Wishlist' }}</span>
       </button>
-      <button *ngIf="!isReadOnly" class="nav-chip" (click)="goToFriends()">
-        <i class="pi pi-users"></i>
-        <span>Friends</span>
-      </button>
-      <button *ngIf="isReadOnly" class="nav-chip" (click)="goToFriends()">
-        <i class="pi pi-arrow-left"></i>
-        <span>Back</span>
-      </button>
 
       <!-- Account -->
       <div class="account-wrap" *ngIf="!isReadOnly">
@@ -72,7 +64,7 @@
       <span class="page-icon pi {{ collectionIcon }}"></span>
       <div class="page-title-group">
         <div class="page-title-row">
-          <h1 class="page-title">{{ isReadOnly ? friendDisplayName + "'s " + collectionTitle : collectionTitle }}</h1>
+          <h1 class="page-title">{{ collectionTitle }}</h1>
           <button
             *ngIf="!isReadOnly && isBluRayCollection"
             type="button"

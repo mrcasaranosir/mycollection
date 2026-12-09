@@ -7,7 +7,6 @@ import { ConfirmationService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { CollectionComponent } from './collection/collection';
 import { ProfileSetupComponent } from './profile-setup/profile-setup';
-import { FriendsComponent } from './friends/friends';
 import { NotificationsComponent } from './notifications/notifications';
 import { SuggestionsComponent } from './suggestions/suggestions';
 import { ProfileGuard } from './guards/profile.guard';
@@ -28,13 +27,6 @@ const wishlistRoutes = COLLECTION_DEFINITIONS.map((definition) => ({
   component: CollectionComponent,
   canActivate: collectionGuards,
   data: { collectionType: definition.type, isWishlist: true }
-}));
-
-const friendCollectionRoutes = COLLECTION_DEFINITIONS.map((definition) => ({
-  path: `friends/:username/${definition.path}`,
-  component: CollectionComponent,
-  canActivate: collectionGuards,
-  data: { collectionType: definition.type, readOnly: true }
 }));
 
 export const appConfig: ApplicationConfig = {
@@ -58,12 +50,10 @@ export const appConfig: ApplicationConfig = {
       { path: 'notifications', component: NotificationsComponent, canActivate: collectionGuards },
       { path: 'settings', component: SettingsComponent, canActivate: collectionGuards },
 
-      { path: 'friends', component: FriendsComponent, canActivate: collectionGuards },
       { path: 'suggestions', component: SuggestionsComponent, canActivate: collectionGuards },
 
       ...ownCollectionRoutes,
       ...wishlistRoutes,
-      ...friendCollectionRoutes,
 
       { path: '**', redirectTo: '' }
     ], withComponentInputBinding())
