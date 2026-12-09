@@ -19,7 +19,7 @@ In Supabase:
 
 1. Open `Authentication -> Third-Party Auth`.
 2. Add an `Auth0` integration.
-3. Use your Auth0 tenant `dev-e0rni53ebj3apjt5`.
+3. Use your Auth0 tenant `dev-mmtohk0lfhr8tyuc`.
 4. Save the integration.
 
 ### 2. Add the required Auth0 token claims and roles

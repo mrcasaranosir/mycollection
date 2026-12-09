@@ -42,8 +42,8 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideAnimations(),
     provideAuth0({
-      domain: 'dev-e0rni53ebj3apjt5.us.auth0.com',
-      clientId: 'QXkBBrvYztj2b7nwhLOqgX1x5EqgjuRj',
+      domain: 'dev-mmtohk0lfhr8tyuc.us.auth0.com',
+      clientId: 'tYgU7fx1zmh5KHfCXFkTgD6no5fb3KC5',
       authorizationParams: { redirect_uri: document.baseURI }
     }),
     ConfirmationService,
