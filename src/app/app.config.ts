@@ -7,11 +7,8 @@ import { ConfirmationService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { CollectionComponent } from './collection/collection';
 import { ProfileSetupComponent } from './profile-setup/profile-setup';
-import { NotificationsComponent } from './notifications/notifications';
-import { SuggestionsComponent } from './suggestions/suggestions';
 import { ProfileGuard } from './guards/profile.guard';
 import { HomeComponent } from './home/home';
-import { SettingsComponent } from './settings/settings';
 import { COLLECTION_DEFINITIONS } from './collection-types';
 
 const collectionGuards = [AuthGuard, ProfileGuard];
@@ -53,10 +50,6 @@ export const appConfig: ApplicationConfig = {
       { path: '', pathMatch: 'full', component: HomeComponent, canActivate: collectionGuards },
 
       { path: 'profile-setup', component: ProfileSetupComponent, canActivate: [AuthGuard] },
-      { path: 'notifications', component: NotificationsComponent, canActivate: collectionGuards },
-      { path: 'settings', component: SettingsComponent, canActivate: collectionGuards },
-
-      { path: 'suggestions', component: SuggestionsComponent, canActivate: collectionGuards },
 
       ...ownCollectionRoutes,
       ...wishlistRoutes,

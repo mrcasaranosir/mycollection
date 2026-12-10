@@ -59,21 +59,6 @@ export class App {
     this.menuOpen = false;
   }
 
-  protected openNotifications() {
-    this.closeSessionMenu();
-    void this.router.navigate(['/notifications']);
-  }
-
-  protected openSettings() {
-    this.closeSessionMenu();
-    void this.router.navigate(['/settings']);
-  }
-
-  protected openSuggestions() {
-    this.closeSessionMenu();
-    void this.router.navigate(['/suggestions']);
-  }
-
   protected logOut() {
     this.closeSessionMenu();
     void this.auth.logout({

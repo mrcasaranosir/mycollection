@@ -9,28 +9,8 @@ export interface Movie {
   posterPath?: string | null;
   /** TMDb movie id the poster was sourced from, used to fetch alternate poster art. */
   tmdbId?: number | null;
-  platinumed?: boolean;
   platform?: string;
   format?: 'disc' | 'digital' | '';
-  authorSurname?: string;
-  authorGivenNames?: string;
-  publicationYear?: string;
-  publicationPlace?: string;
-  publisher?: string;
-  binding?: string;
-  deweyClass?: string;
-  storageLocation?: string;
-  price?: string;
-  listNote?: string;
-  bookCategories?: string[];
-  sourceLists?: string[];
-  importFlags?: string[];
-  // Game tracker fields
-  difficulty?: number | null;
-  time?: number | null;
-  dlc?: boolean;
-  dlcs?: Array<{ name: string; owned: boolean; difficulty?: number | null; time?: number | null }>;
-  coopPartners?: string[];
 }
 
 export const INITIAL_MOVIES: Omit<Movie, 'notes'>[] = [

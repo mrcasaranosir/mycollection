@@ -14,8 +14,6 @@ import { ProfileService } from '../profile.service';
 import { AuthRoleService } from '../auth-role.service';
 import { CollectionDefinition, getCollectionDefinition, normalizeEnabledCollections } from '../collection-types';
 import { TagColorService, TagColor } from '../tag-color.service';
-import { CdCollectionService } from '../cd-collection.service';
-import { CdAlbum, CdCompilation, CdWishlistItem, CdRsEntry, CdSubTab, RsTier, CdSortField, CdSortDir } from '../cd-types';
 import { DiaryEntry } from '../diary.data';
 import { DiaryService } from '../diary.service';
 import { SupabaseService } from '../supabase.service';
@@ -54,13 +52,9 @@ export class CollectionComponent implements OnInit {
   public modalMovie: Partial<Movie> = {};
   public modalError = '';
   public modalTags = '';
-  public bookModalCategories = '';
-  public bookModalSourceLists = '';
-  public bookModalImportFlags = '';
   public editingMovieId: number | null = null;
   private editingMovieRef: Movie | null = null;
   public movieMenuItems: MenuItem[] = [];
-  public rsMenuItems: MenuItem[] = [];
 
   public isReadOnly = false;
   public loadError = '';
@@ -99,30 +93,6 @@ export class CollectionComponent implements OnInit {
   public diaryModalError = '';
   public diaryModalSaving = false;
 
-  // ── Music / CD catalogue ──────────────────────────────────
-  public cdSubTab = signal<CdSubTab>('albums');
-  public cdAlbums = signal<CdAlbum[]>([]);
-  public cdCompilations = signal<CdCompilation[]>([]);
-  public cdWishlist = signal<CdWishlistItem[]>([]);
-  public cdRs2012 = signal<CdRsEntry[]>([]);
-  public cdRs2020 = signal<CdRsEntry[]>([]);
-  public cdLoaded = false;
-
-  // CD filter/sort state
-  public cdSearch = '';
-  public cdSortField: CdSortField = 'year';
-  public cdSortDir: CdSortDir = 'asc';
-  public cdRatingFilter: number | null = null;   // null=all, 5, 4.5, 4
-  public cdTierFilter: RsTier | null = null;     // null=all
-  public cdAlbumPickOnly = false;
-  public cdOwnedOnly = false;                    // for RS lists
-
-  // CD edit modal
-  public showCdModal = false;
-  public cdModalItem: Partial<CdAlbum & CdCompilation & CdWishlistItem> = {};
-  public cdModalTags = '';
-  public cdModalRating: number | null = null;
-
   private readonly auth = inject(AuthService);
   private readonly authRoles = inject(AuthRoleService);
   private readonly router = inject(Router);
@@ -131,7 +101,6 @@ export class CollectionComponent implements OnInit {
   private readonly profileService = inject(ProfileService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly tagColorService = inject(TagColorService);
-  private readonly cdService = inject(CdCollectionService);
   private readonly diaryService = inject(DiaryService);
   private readonly supabase = inject(SupabaseService);
   private readonly posterService = inject(PosterService);
@@ -168,9 +137,6 @@ export class CollectionComponent implements OnInit {
     this.isLoaded = true;
     this.hiddenIds = await this.storage.loadHiddenIds(this.collectionKey);
     await this.loadTagColors();
-    if (this.activeCollectionPath === 'music') {
-      void this.initCdData();
-    }
     if (this.activeCollectionPath === 'bluray') {
       void this.initDiaryData();
       void this.loadMissingPosters();
@@ -300,22 +266,6 @@ export class CollectionComponent implements OnInit {
     this.closeDiaryAddModal();
   }
 
-  private async initCdData() {
-    const [albums, compilations, wishlist, rs2012, rs2020] = await Promise.all([
-      this.cdService.loadAlbums(),
-      this.cdService.loadCompilations(),
-      this.cdService.loadWishlist(),
-      this.cdService.loadRs2012(),
-      this.cdService.loadRs2020(),
-    ]);
-    this.cdAlbums.set(albums);
-    this.cdCompilations.set(compilations);
-    this.cdWishlist.set(wishlist);
-    this.cdRs2012.set(rs2012);
-    this.cdRs2020.set(rs2020);
-    this.cdLoaded = true;
-  }
-
   private save() {
     void this.storage.saveMovies(this.collectionKey, this.movies());
   }
@@ -331,21 +281,6 @@ export class CollectionComponent implements OnInit {
         (this.isBluRayCollection && [
           m.director,
           m.releaseYear,
-        ].some(value => value?.toLowerCase().includes(q))) ||
-        (this.isBookCollection && [
-          m.authorSurname,
-          m.authorGivenNames,
-          m.publicationYear,
-          m.publicationPlace,
-          m.publisher,
-          m.binding,
-          m.deweyClass,
-          m.storageLocation,
-          m.price,
-          m.listNote,
-          ...(m.bookCategories ?? []),
-          ...(m.sourceLists ?? []),
-          ...(m.importFlags ?? []),
         ].some(value => value?.toLowerCase().includes(q)))
       );
     }
@@ -370,14 +305,10 @@ export class CollectionComponent implements OnInit {
     this.hiddenIds = new Set();
     void this.storage.saveHiddenIds(this.collectionKey, this.hiddenIds);
   }
-  public get isBookCollection() { return this.activeCollectionPath === 'books'; }
   public get isBluRayCollection() { return this.activeCollectionPath === 'bluray'; }
   public get primarySortField(): SortField { return 'id'; }
   public get primarySortLabel() { return '#'; }
   public get searchPlaceholder() {
-    if (this.isBookCollection) {
-      return 'Search title, author, class, category, or notes...';
-    }
     return 'Search by title, number, or tag...';
   }
 
@@ -395,9 +326,6 @@ export class CollectionComponent implements OnInit {
   public toggleAccountMenu() { this.accountMenuOpen = !this.accountMenuOpen; }
   public closeAccountMenu()  { this.accountMenuOpen = false; }
 
-  public openSettings()      { this.closeAccountMenu(); void this.router.navigate(['/settings']); }
-  public openNotifications() { this.closeAccountMenu(); void this.router.navigate(['/notifications']); }
-  public openSuggestions()   { this.closeAccountMenu(); void this.router.navigate(['/suggestions']); }
 
   public logOut() {
     this.closeAccountMenu();
@@ -433,25 +361,9 @@ export class CollectionComponent implements OnInit {
       releaseYear: '',
       platform: '',
       format: '',
-      authorSurname: '',
-      authorGivenNames: '',
-      publicationYear: '',
-      publicationPlace: '',
-      publisher: '',
-      binding: '',
-      deweyClass: '',
-      storageLocation: '',
-      price: '',
-      listNote: '',
-      bookCategories: [],
-      sourceLists: [],
-      importFlags: [],
     };
     this.modalError = '';
     this.modalTags = '';
-    this.bookModalCategories = '';
-    this.bookModalSourceLists = '';
-    this.bookModalImportFlags = '';
     this.editingMovieId = null;
     this.editingMovieRef = null;
     this.isEditing = false;
@@ -485,9 +397,6 @@ export class CollectionComponent implements OnInit {
     this.save();
     this.modalTags = '';
     this.modalError = '';
-    this.bookModalCategories = '';
-    this.bookModalSourceLists = '';
-    this.bookModalImportFlags = '';
     this.editingMovieId = null;
     this.editingMovieRef = null;
     this.colorPickerTag = null;
@@ -506,9 +415,6 @@ export class CollectionComponent implements OnInit {
     this.modalMovie = { ...movie };
     this.modalError = '';
     this.modalTags = (movie.tags ?? []).join(', ');
-    this.bookModalCategories = (movie.bookCategories ?? []).join(', ');
-    this.bookModalSourceLists = (movie.sourceLists ?? []).join(', ');
-    this.bookModalImportFlags = (movie.importFlags ?? []).join(', ');
     this.editingMovieId = movie.id;
     this.editingMovieRef = movie;
     this.isEditing = true;
@@ -554,10 +460,6 @@ export class CollectionComponent implements OnInit {
   }
 
   public trackById(index: number, m: Movie) { return `${m.id}:${index}`; }
-
-  public bookAuthor(movie: Movie): string {
-    return [movie.authorSurname, movie.authorGivenNames].filter(Boolean).join(', ');
-  }
 
   // ── Tag autocomplete ───────────────────────────────────────
   public get allExistingTags(): string[] {
@@ -725,204 +627,6 @@ export class CollectionComponent implements OnInit {
     return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
-  // ── CD catalogue helpers ──────────────────────────────────
-  public get isMusicCollection() { return this.activeCollectionPath === 'music'; }
-
-  public setCdSubTab(tab: CdSubTab) {
-    this.cdSubTab.set(tab);
-    this.cdSearch = '';
-    this.cdRatingFilter = null;
-    this.cdTierFilter = null;
-    this.cdAlbumPickOnly = false;
-    this.cdOwnedOnly = false;
-    this.cdSortField = tab === 'rs2012' || tab === 'rs2020' ? 'rs_rank' : 'year';
-    this.cdSortDir = 'asc';
-  }
-
-  public setCdSort(field: CdSortField) {
-    if (this.cdSortField === field) {
-      this.cdSortDir = this.cdSortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      this.cdSortField = field;
-      this.cdSortDir = field === 'allmusic_rating' ? 'desc' : 'asc';
-    }
-  }
-
-  public get cdRatingLabel(): string {
-    if (this.cdRatingFilter === 5)   return '5★';
-    if (this.cdRatingFilter === 4.5) return '4.5★';
-    if (this.cdRatingFilter === 4)   return '4★';
-    return 'All ratings';
-  }
-
-  public get cdTierLabel(): string {
-    if (!this.cdTierFilter) return 'All tiers';
-    const map: Record<RsTier, string> = { 'top-50': 'Top 50', '51-100': '51–100', '101-250': '101–250', '251-500': '251–500' };
-    return map[this.cdTierFilter];
-  }
-
-  public ratingStars(rating: number | null): string {
-    if (rating === 5)   return '★★★★★';
-    if (rating === 4.5) return '★★★★½';
-    if (rating === 4)   return '★★★★';
-    return '';
-  }
-
-  public tierLabel(tier: RsTier | null): string {
-    if (!tier) return '';
-    const map: Record<RsTier, string> = { 'top-50': 'RS Top 50', '51-100': 'RS 51–100', '101-250': 'RS 101–250', '251-500': 'RS 251–500' };
-    return map[tier];
-  }
-
-  public get filteredCdAlbums(): CdAlbum[] {
-    return this.filterAndSortCdAlbums(this.cdAlbums());
-  }
-
-  public get filteredCdCompilations(): CdCompilation[] {
-    const q = this.cdSearch.trim().toLowerCase();
-    let list = this.cdCompilations();
-    if (q) list = list.filter(a => a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q));
-    if (this.cdRatingFilter !== null) list = list.filter(a => a.allmusic_rating === this.cdRatingFilter);
-    if (this.cdAlbumPickOnly) list = list.filter(a => a.album_pick);
-    return this.sortCdList(list, this.cdSortField, this.cdSortDir) as CdCompilation[];
-  }
-
-  public get filteredCdWishlist(): CdWishlistItem[] {
-    const q = this.cdSearch.trim().toLowerCase();
-    let list = this.cdWishlist();
-    if (q) list = list.filter(a => a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q));
-    if (this.cdRatingFilter !== null) list = list.filter(a => a.allmusic_rating === this.cdRatingFilter);
-    if (this.cdTierFilter) list = list.filter(a => a.rs_tier === this.cdTierFilter);
-    if (this.cdAlbumPickOnly) list = list.filter(a => a.album_pick);
-    return this.sortCdList(list, this.cdSortField, this.cdSortDir) as CdWishlistItem[];
-  }
-
-  public get filteredCdRs2012(): CdRsEntry[] {
-    return this.filterCdRs(this.cdRs2012());
-  }
-
-  public get filteredCdRs2020(): CdRsEntry[] {
-    return this.filterCdRs(this.cdRs2020());
-  }
-
-  private filterAndSortCdAlbums(list: CdAlbum[]): CdAlbum[] {
-    const q = this.cdSearch.trim().toLowerCase();
-    if (q) list = list.filter(a => a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q));
-    if (this.cdRatingFilter !== null) list = list.filter(a => a.allmusic_rating === this.cdRatingFilter);
-    if (this.cdTierFilter) list = list.filter(a => a.rs_tier === this.cdTierFilter);
-    if (this.cdAlbumPickOnly) list = list.filter(a => a.album_pick);
-    return this.sortCdList(list, this.cdSortField, this.cdSortDir) as CdAlbum[];
-  }
-
-  private filterCdRs(list: CdRsEntry[]): CdRsEntry[] {
-    const q = this.cdSearch.trim().toLowerCase();
-    if (q) list = list.filter(e => e.entry_text.toLowerCase().includes(q));
-    if (this.cdOwnedOnly) list = list.filter(e => e.owned);
-    return [...list].sort((a, b) => {
-      const cmp = a.rs_rank - b.rs_rank;
-      return this.cdSortDir === 'asc' ? cmp : -cmp;
-    });
-  }
-
-  // ── CD edit modal ─────────────────────────────────────────
-  public openCdEdit(item: CdAlbum | CdCompilation | CdWishlistItem) {
-    this.cdModalItem = { ...(item as any) };
-    this.cdModalTags = ((item as any).tags ?? []).join(', ');
-    const r = (item as any).allmusic_rating as number | null;
-    this.cdModalRating = r ?? null;
-    this.showCdModal = true;
-  }
-
-  public closeCdModal() {
-    this.showCdModal = false;
-    this.cdModalItem = {};
-    this.cdModalTags = '';
-    this.cdModalRating = null;
-  }
-
-  public async saveCdEdit(): Promise<void> {
-    const id = this.cdModalItem.id;
-    if (!id) return;
-    const tags = this.parseTags(this.cdModalTags);
-    const rating = this.cdModalRating;
-    const base = {
-      year: this.cdModalItem.year ?? null,
-      artist: (this.cdModalItem.artist ?? '').trim(),
-      title: (this.cdModalItem.title ?? '').trim(),
-      publisher: (this.cdModalItem.publisher ?? '').trim() || null,
-      allmusic_rating: rating,
-      is_5star: rating === 5,
-      is_4half_star: rating === 4.5,
-      album_pick: !!(this.cdModalItem as any).album_pick,
-      notes: ((this.cdModalItem as any).notes ?? '').trim() || null,
-      tags,
-    };
-    const tab = this.cdSubTab();
-    let ok = false;
-    if (tab === 'albums') {
-      const updates: Partial<CdAlbum> = {
-        ...base,
-        rs_tier: (this.cdModalItem as CdAlbum).rs_tier ?? null,
-        rs_top500: (this.cdModalItem as CdAlbum).rs_top500 ?? null,
-      };
-      ok = await this.cdService.updateAlbum(id, updates);
-      if (ok) this.cdAlbums.update(list => list.map(a => a.id === id ? { ...a, ...updates } : a));
-    } else if (tab === 'compilations') {
-      const updates: Partial<CdCompilation> = base;
-      ok = await this.cdService.updateCompilation(id, updates);
-      if (ok) this.cdCompilations.update(list => list.map(a => a.id === id ? { ...a, ...updates } : a));
-    } else if (tab === 'wishlist') {
-      const updates: Partial<CdWishlistItem> = {
-        ...base,
-        is_4star: rating === 4,
-        rs_tier: (this.cdModalItem as CdWishlistItem).rs_tier ?? null,
-        rs_top500: (this.cdModalItem as CdWishlistItem).rs_top500 ?? null,
-      };
-      ok = await this.cdService.updateWishlistItem(id, updates);
-      if (ok) this.cdWishlist.update(list => list.map(a => a.id === id ? { ...a, ...updates } : a));
-    }
-    if (ok) this.closeCdModal();
-  }
-
-  public openRsMenu(entry: CdRsEntry, menu: { toggle(e: Event): void }, event: Event): void {
-    event.stopPropagation();
-    const tab = this.cdSubTab();
-    if (tab !== 'rs2012' && tab !== 'rs2020') return;
-    this.rsMenuItems = [
-      {
-        label: entry.owned ? 'Mark as not owned' : 'Mark as owned',
-        icon: entry.owned ? 'pi pi-times-circle' : 'pi pi-check-circle',
-        command: () => void this.toggleRsOwned(entry, tab)
-      }
-    ];
-    menu.toggle(event);
-  }
-
-  public async toggleRsOwned(entry: CdRsEntry, tab?: 'rs2012' | 'rs2020'): Promise<void> {
-    const activeTab = tab ?? this.cdSubTab();
-    if (activeTab !== 'rs2012' && activeTab !== 'rs2020') return;
-    const table = activeTab === 'rs2012' ? 'cd_rs_2012' : 'cd_rs_2020';
-    const newOwned = !entry.owned;
-    const ok = await this.cdService.toggleRsOwned(table, entry.id, newOwned);
-    if (!ok) return;
-    if (activeTab === 'rs2012') {
-      this.cdRs2012.update(list => list.map(e => e.id === entry.id ? { ...e, owned: newOwned } : e));
-    } else {
-      this.cdRs2020.update(list => list.map(e => e.id === entry.id ? { ...e, owned: newOwned } : e));
-    }
-  }
-
-  private sortCdList(list: unknown[], field: CdSortField, dir: CdSortDir): unknown[] {
-    return [...list].sort((a: any, b: any) => {
-      let cmp = 0;
-      if (field === 'year')            cmp = (a.year ?? 9999) - (b.year ?? 9999);
-      else if (field === 'artist')     cmp = (a.artist ?? '').localeCompare(b.artist ?? '');
-      else if (field === 'title')      cmp = a.title.localeCompare(b.title);
-      else if (field === 'allmusic_rating') cmp = (a.allmusic_rating ?? 0) - (b.allmusic_rating ?? 0);
-      return dir === 'asc' ? cmp : -cmp;
-    });
-  }
-
   // ── Private helpers ────────────────────────────────────────
   private get baseCollectionKey(): string {
     // Share tag colors between a collection and its wishlist
@@ -958,28 +662,6 @@ export class CollectionComponent implements OnInit {
   }
 
   private buildMovieDraft(title: string): Omit<Movie, 'id'> {
-    if (this.isBookCollection) {
-      return {
-        title,
-        notes: this.normalizeText(this.modalMovie.notes),
-        tags: this.parseTags(this.modalTags),
-        authorSurname: this.normalizeText(this.modalMovie.authorSurname),
-        authorGivenNames: this.normalizeText(this.modalMovie.authorGivenNames),
-        publicationYear: this.normalizeText(this.modalMovie.publicationYear),
-        publicationPlace: this.normalizeText(this.modalMovie.publicationPlace),
-        publisher: this.normalizeText(this.modalMovie.publisher),
-        binding: this.normalizeText(this.modalMovie.binding),
-        deweyClass: this.normalizeText(this.modalMovie.deweyClass),
-        storageLocation: this.normalizeText(this.modalMovie.storageLocation),
-        price: this.normalizeText(this.modalMovie.price),
-        listNote: this.normalizeText(this.modalMovie.listNote),
-        bookCategories: this.parseSimpleList(this.bookModalCategories),
-        sourceLists: this.parseSimpleList(this.bookModalSourceLists),
-        importFlags: this.parseSimpleList(this.bookModalImportFlags),
-      };
-    }
-
-
     return {
       title,
       notes: this.normalizeText(this.modalMovie.notes),
@@ -1004,10 +686,6 @@ export class CollectionComponent implements OnInit {
     if (!Number.isFinite(numeric)) return null;
     if (!Number.isInteger(numeric)) return null;
     return numeric > 0 ? numeric : null;
-  }
-
-  private parseSimpleList(value: unknown) {
-    return this.parseTags(value);
   }
 
   private parseTags(value: unknown) {
