@@ -162,7 +162,15 @@ export class CollectionComponent implements OnInit {
     if (results.size === 0) return;
     this.movies.update(list => list.map(m => {
       const result = results.get(m.id);
-      return result ? { ...m, posterPath: result.posterPath, tmdbId: result.tmdbId } : m;
+      if (!result) return m;
+      return {
+        ...m,
+        posterPath: result.posterPath,
+        tmdbId: result.tmdbId,
+        // Fill in director and year only when they're blank, so anything typed by hand is kept.
+        director: m.director?.trim() ? m.director : (result.director ?? m.director),
+        releaseYear: m.releaseYear?.trim() ? m.releaseYear : (result.year ?? m.releaseYear),
+      };
     }));
     this.save();
   }

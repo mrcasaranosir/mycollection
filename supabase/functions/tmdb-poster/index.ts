@@ -17,6 +17,10 @@ interface PosterResult {
   id: number;
   posterPath: string | null;
   tmdbId: number | null;
+  /** Director name(s), comma-separated. Null if TMDb has none. */
+  director?: string | null;
+  /** Four-digit release year. Null if TMDb has none. */
+  year?: string | null;
 }
 
 interface MovieMatch {
@@ -91,8 +95,9 @@ Deno.serve(async (request: Request) => {
 // TMDb search
 // ─────────────────────────────────────────────────────────────────────────────
 async function searchPoster(item: PosterQuery): Promise<PosterResult> {
+  const empty: PosterResult = { id: item.id, posterPath: null, tmdbId: null, director: null, year: null };
   const title = (item.title ?? '').trim();
-  if (!title) return { id: item.id, posterPath: null, tmdbId: null };
+  if (!title) return empty;
 
   const url = new URL('https://api.themoviedb.org/3/search/movie');
   url.searchParams.set('api_key', TMDB_API_KEY);
@@ -102,16 +107,65 @@ async function searchPoster(item: PosterQuery): Promise<PosterResult> {
 
   try {
     const res = await fetch(url.toString());
-    if (!res.ok) return { id: item.id, posterPath: null, tmdbId: null };
+    if (!res.ok) return empty;
     const data = await res.json();
-    const top = (data.results ?? [])[0];
+    const results: any[] = data.results ?? [];
+    const best = pickBestMatch(title, results);
+    if (!best) return empty;
     return {
       id: item.id,
-      posterPath: top?.poster_path ?? null,
-      tmdbId: top?.id ?? null,
+      posterPath: best.poster_path ?? null,
+      tmdbId: best.id ?? null,
+      director: await fetchDirector(best.id),
+      year: typeof best.release_date === 'string' && best.release_date.length >= 4 ? best.release_date.slice(0, 4) : null,
     };
   } catch {
-    return { id: item.id, posterPath: null, tmdbId: null };
+    return empty;
+  }
+}
+
+// TMDb ranks newer, more popular films first, so a plain title like "Top Gun"
+// would otherwise match "Top Gun: Maverick". Prefer an exact title match (the
+// most-voted one if there are several), and only fall back to the top result.
+function pickBestMatch(title: string, results: any[]): any | null {
+  if (results.length === 0) return null;
+  // First look for the exact title, then allow "The"/"A" to differ.
+  for (const ignoreArticle of [false, true]) {
+    const wanted = normalizeTitle(title, ignoreArticle);
+    const exact = results.filter((r) =>
+      normalizeTitle(r.title, ignoreArticle) === wanted ||
+      normalizeTitle(r.original_title, ignoreArticle) === wanted
+    );
+    if (exact.length > 0) {
+      return exact.reduce((a, b) => ((b.vote_count ?? 0) > (a.vote_count ?? 0) ? b : a));
+    }
+  }
+  return results[0];
+}
+
+function normalizeTitle(value: unknown, ignoreArticle: boolean): string {
+  let text = String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, 'and');
+  if (ignoreArticle) text = text.replace(/^(the|a|an) /, '');
+  return text.replace(/[^a-z0-9]/g, '');
+}
+
+async function fetchDirector(tmdbId: number): Promise<string | null> {
+  try {
+    const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}/credits`);
+    url.searchParams.set('api_key', TMDB_API_KEY);
+    const res = await fetch(url.toString());
+    if (!res.ok) return null;
+    const data = await res.json();
+    const names: string[] = [];
+    for (const person of data.crew ?? []) {
+      if (person.job === 'Director' && !names.includes(person.name)) names.push(person.name);
+    }
+    return names.length > 0 ? names.join(', ') : null;
+  } catch {
+    return null;
   }
 }
 

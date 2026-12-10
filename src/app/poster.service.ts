@@ -11,6 +11,8 @@ export interface PosterResult {
   id: number;
   posterPath: string | null;
   tmdbId: number | null;
+  director?: string | null;
+  year?: string | null;
 }
 
 export interface MovieMatch {
