@@ -10,6 +10,3 @@ create policy "admins delete any suggestion" on public.feature_suggestions
   for delete to authenticated
   using (coalesce((auth.jwt() -> 'https://mycollection.uk/roles') ? 'admin', false));
 
-drop policy if exists "diary_insert_own" on public.diary_entries;
-create policy "diary_insert_own" on public.diary_entries
-  for insert to authenticated with check ((auth.jwt() ->> 'sub') = user_id);

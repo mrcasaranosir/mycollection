@@ -13,6 +13,7 @@ export interface PosterResult {
   tmdbId: number | null;
   director?: string | null;
   year?: string | null;
+  runtime?: number | null;
 }
 
 export interface MovieMatch {

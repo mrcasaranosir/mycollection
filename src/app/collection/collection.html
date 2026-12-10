@@ -5,6 +5,10 @@
   <!-- Tab navigation -->
   <nav class="tab-nav" aria-label="Collection selector">
     <div class="tab-nav-end">
+      <button class="nav-chip" (click)="openDiary()">
+        <i class="pi pi-book"></i>
+        <span>Film Diary</span>
+      </button>
       <button *ngIf="!isReadOnly" class="nav-chip" [class.is-active]="isWishlist" (click)="toggleWishlist()">
         <i class="pi" [ngClass]="isWishlist ? 'pi-list' : 'pi-heart'"></i>
         <span>{{ isWishlist ? 'Collection' : 'Wishlist' }}</span>
@@ -58,25 +62,15 @@
       <input
         class="search-input"
         type="text"
-        *ngIf="!(isBluRayCollection && bluraySubTab() === 'diary')"
+        
         [placeholder]="searchPlaceholder"
         [(ngModel)]="searchQuery"
       />
-      <input
-        class="search-input"
-        type="text"
-        *ngIf="isBluRayCollection && bluraySubTab() === 'diary'"
-        placeholder="Search diary…"
-        [(ngModel)]="diarySearch"
-      />
-      <button *ngIf="!(isBluRayCollection && bluraySubTab() === 'diary') && searchQuery" class="clear-btn" (click)="searchQuery = ''" aria-label="Clear">
-        <i class="pi pi-times"></i>
-      </button>
-      <button *ngIf="isBluRayCollection && bluraySubTab() === 'diary' && diarySearch" class="clear-btn" (click)="diarySearch = ''" aria-label="Clear">
+      <button *ngIf="searchQuery" class="clear-btn" (click)="searchQuery = ''" aria-label="Clear">
         <i class="pi pi-times"></i>
       </button>
     </div>
-    <div class="toolbar-actions" *ngIf="!isReadOnly && !(isBluRayCollection && bluraySubTab() === 'diary')">
+    <div class="toolbar-actions" *ngIf="!isReadOnly">
       <button *ngIf="hiddenCount > 0" class="ghost-btn" type="button" (click)="unhideAll()">
         <i class="pi pi-eye"></i>
         Unhide ({{ hiddenCount }})
@@ -88,133 +82,14 @@
         (onClick)="openAdd()"
       ></p-button>
     </div>
-    <div class="toolbar-actions" *ngIf="!isReadOnly && isBluRayCollection && bluraySubTab() === 'diary'">
-      <p-button label="Add Entry" icon="pi pi-plus" styleClass="add-btn" (onClick)="openAddDiary()"></p-button>
-    </div>
   </div>
 
 
 
-  <!-- Blu-ray sub-nav (Collection / Diary) -->
-  <ng-container *ngIf="isBluRayCollection">
-    <nav class="cd-subnav">
-      <button class="cd-subtab" [class.is-active]="bluraySubTab() === 'collection'" (click)="setBluraySubTab('collection')">
-        <i class="pi pi-film"></i> Collection
-        <span class="cd-subtab-count" *ngIf="movies().length">{{ movies().length }}</span>
-      </button>
-      <button class="cd-subtab" [class.is-active]="bluraySubTab() === 'diary'" (click)="setBluraySubTab('diary')">
-        <i class="pi pi-book"></i> Diary
-        <span class="cd-subtab-count" *ngIf="diaryTotal">{{ diaryTotal }}</span>
-      </button>
-    </nav>
-  </ng-container>
 
-  <!-- ── Diary view ─────────────────────────────────────────────── -->
-  <ng-container *ngIf="isBluRayCollection && bluraySubTab() === 'diary'">
-
-    <!-- Diary filter bar -->
-    <div class="cd-filter-bar">
-      <div class="cd-filter-group">
-        <span class="cd-filter-label">Platform</span>
-        <div class="cd-filter-chips">
-          <button class="cd-chip" [class.is-active]="diaryPlatformFilter === null" (click)="diaryPlatformFilter = null">All</button>
-          <button class="cd-chip diary-chip--disc" [class.is-active]="diaryPlatformFilter === 'disc'" (click)="diaryPlatformFilter = 'disc'">Disc</button>
-          <button class="cd-chip diary-chip--netflix" [class.is-active]="diaryPlatformFilter === 'Netflix'" (click)="diaryPlatformFilter = 'Netflix'">Netflix</button>
-          <button class="cd-chip diary-chip--prime" [class.is-active]="diaryPlatformFilter === 'Prime Video'" (click)="diaryPlatformFilter = 'Prime Video'">Prime</button>
-          <button class="cd-chip diary-chip--disney" [class.is-active]="diaryPlatformFilter === 'Disney+'" (click)="diaryPlatformFilter = 'Disney+'">Disney+</button>
-          <button class="cd-chip diary-chip--cinema" [class.is-active]="diaryPlatformFilter === 'Cinema'" (click)="diaryPlatformFilter = 'Cinema'">Cinema</button>
-        </div>
-      </div>
-      <div class="cd-filter-group">
-        <span class="cd-filter-label">Rewatch</span>
-        <div class="cd-filter-chips">
-          <button class="cd-chip" [class.is-active]="diaryRewatchFilter === null" (click)="diaryRewatchFilter = null">All</button>
-          <button class="cd-chip" [class.is-active]="diaryRewatchFilter === false" (click)="diaryRewatchFilter = false">First watch</button>
-          <button class="cd-chip" [class.is-active]="diaryRewatchFilter === true" (click)="diaryRewatchFilter = true">Rewatch</button>
-        </div>
-      </div>
-      <div class="cd-filter-group">
-        <span class="cd-filter-label">With</span>
-        <div class="cd-filter-chips">
-          <button class="cd-chip" [class.is-active]="diaryCompanionFilter === null" (click)="diaryCompanionFilter = null">All</button>
-          <button class="cd-chip" [class.is-active]="diaryCompanionFilter === 'with soph'" (click)="diaryCompanionFilter = 'with soph'">With Soph</button>
-          <button class="cd-chip" [class.is-active]="diaryCompanionFilter === 'on my own'" (click)="diaryCompanionFilter = 'on my own'">Solo</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Loading state -->
-    <div class="empty-state" *ngIf="!diaryLoaded">
-      <i class="pi pi-spin pi-spinner"></i>
-      <span>Loading diary…</span>
-    </div>
-
-    <!-- Diary column headers -->
-    <div class="diary-list-header" *ngIf="diaryLoaded">
-      <button class="diary-col-sort diary-col-date" (click)="setDiarySort('date')">
-        Date<span class="sort-arrow" *ngIf="diarySortField === 'date'">{{ diarySortDir === 'asc' ? '↑' : '↓' }}</span>
-      </button>
-      <button class="diary-col-sort diary-col-title" (click)="setDiarySort('title')">
-        Film<span class="sort-arrow" *ngIf="diarySortField === 'title'">{{ diarySortDir === 'asc' ? '↑' : '↓' }}</span>
-      </button>
-      <button class="diary-col-sort diary-col-rating" (click)="setDiarySort('rating')">
-        Rating<span class="sort-arrow" *ngIf="diarySortField === 'rating'">{{ diarySortDir === 'asc' ? '↑' : '↓' }}</span>
-      </button>
-    </div>
-
-    <div class="result-count" *ngIf="diaryLoaded && (diarySearch || diaryRewatchFilter !== null || diaryCompanionFilter)">
-      {{ filteredDiaryEntries.length }} of {{ diaryTotal }} entries
-    </div>
-
-    <div class="empty-state" *ngIf="filteredDiaryEntries.length === 0">
-      <i class="pi pi-search"></i>
-      <span>No diary entries match the current filters</span>
-    </div>
-
-    <div
-      class="diary-row"
-      *ngFor="let e of filteredDiaryEntries"
-    >
-      <span class="diary-date">{{ diaryFormatDate(e.watchedDate) }}</span>
-      <div class="diary-film-group">
-        <div class="diary-title-row">
-          <a class="diary-title" *ngIf="e.letterboxdUri" [href]="e.letterboxdUri" target="_blank" rel="noopener">{{ e.name }}</a>
-          <span class="diary-title" *ngIf="!e.letterboxdUri">{{ e.name }}</span>
-          <span class="diary-year">{{ e.year }}</span>
-        </div>
-        <div class="diary-tags" *ngIf="e.platform || e.rewatch || e.tags.length > 0">
-          <span class="diary-badge diary-badge--platform"
-            [class.diary-badge--bluray]="e.platform === 'Blu-ray' || e.platform === '4K Blu-ray'"
-            [class.diary-badge--dvd]="e.platform === 'DVD'"
-            [class.diary-badge--netflix]="e.platform === 'Netflix'"
-            [class.diary-badge--prime]="e.platform === 'Prime Video'"
-            [class.diary-badge--disney]="e.platform === 'Disney+'"
-            [class.diary-badge--cinema]="e.platform === 'Cinema'"
-            *ngIf="e.platform"
-          >{{ e.platform }}</span>
-          <span class="diary-badge diary-badge--rewatch" *ngIf="e.rewatch">Rewatch</span>
-          <ng-container *ngFor="let tag of e.tags; let ti = index">
-            <span *ngIf="tag.toLowerCase() === 'with soph' || tag.toLowerCase() === 'on my own'"
-              class="diary-badge"
-              [class.diary-badge--soph]="tag.toLowerCase() === 'with soph'"
-              [class.diary-badge--solo]="tag.toLowerCase() === 'on my own'"
-            >{{ tag }}</span>
-            <span *ngIf="tag.toLowerCase() !== 'with soph' && tag.toLowerCase() !== 'on my own'"
-              class="chip"
-              [ngClass]="'chip-' + (ti % 6)"
-            >{{ tag }}</span>
-          </ng-container>
-        </div>
-      </div>
-      <span class="diary-rating" *ngIf="e.rating">{{ diaryRatingStars(e.rating) }}</span>
-      <span class="diary-rating diary-rating--none" *ngIf="!e.rating">—</span>
-    </div>
-
-  </ng-container><!-- /diary -->
 
 
   <!-- Column headers (collection view only) -->
-  <ng-container *ngIf="(!isBluRayCollection || bluraySubTab() === 'collection')">
 
   <!-- Column headers -->
   <div class="col-headers">
@@ -315,7 +190,6 @@
     Posters via <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDb</a>. This product uses the TMDb API but is not endorsed or certified by TMDb.
   </div>
 
-  </ng-container><!-- /collection view -->
 
 
   <!-- Tags Modal -->
@@ -351,94 +225,6 @@
     </div>
   </div>
 
-  <!-- Add Diary Entry Modal -->
-  <div class="modal-backdrop" *ngIf="showDiaryAddModal" (click)="closeDiaryAddModal()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>Add Diary Entry</h2>
-        <button class="modal-close" (click)="closeDiaryAddModal()"><i class="pi pi-times"></i></button>
-      </div>
-
-      <div class="form-group">
-        <label>Film Title</label>
-        <input type="text" [(ngModel)]="diaryModalName" placeholder="Title…" autofocus />
-      </div>
-      <div class="form-group">
-        <label>Year</label>
-        <input type="number" [(ngModel)]="diaryModalYear" placeholder="e.g. 2024" min="1888" max="2030" />
-      </div>
-      <div class="form-group">
-        <label>Watched Date</label>
-        <input type="date" [(ngModel)]="diaryModalDate" />
-      </div>
-      <div class="form-group">
-        <label>Rating</label>
-        <select class="form-select" [(ngModel)]="diaryModalRating">
-          <option [ngValue]="null">No rating</option>
-          <option [ngValue]="0.5">½★</option>
-          <option [ngValue]="1">1★</option>
-          <option [ngValue]="1.5">1½★</option>
-          <option [ngValue]="2">2★</option>
-          <option [ngValue]="2.5">2½★</option>
-          <option [ngValue]="3">3★</option>
-          <option [ngValue]="3.5">3½★</option>
-          <option [ngValue]="4">4★</option>
-          <option [ngValue]="4.5">4½★</option>
-          <option [ngValue]="5">5★</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Platform</label>
-        <select class="form-select" [(ngModel)]="diaryModalPlatform">
-          <option [ngValue]="null">Unknown / Other</option>
-          <option value="Blu-ray">Blu-ray</option>
-          <option value="4K Blu-ray">4K Blu-ray</option>
-          <option value="DVD">DVD</option>
-          <option value="Netflix">Netflix</option>
-          <option value="Prime Video">Prime Video</option>
-          <option value="Disney+">Disney+</option>
-          <option value="Apple TV+">Apple TV+</option>
-          <option value="BFI Player">BFI Player</option>
-          <option value="MUBI">MUBI</option>
-          <option value="Cinema">Cinema</option>
-          <option value="Sky">Sky</option>
-          <option value="Now TV">Now TV</option>
-          <option value="Shudder">Shudder</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Rewatch</label>
-        <label class="checkbox-row">
-          <input type="checkbox" [(ngModel)]="diaryModalRewatch" />
-          <span>This was a rewatch</span>
-        </label>
-      </div>
-      <div class="form-group">
-        <label>Watched With</label>
-        <div class="format-btns">
-          <button type="button" class="format-btn" [class.active]="diaryModalCompanion === null" (click)="diaryModalCompanion = null">—</button>
-          <button type="button" class="format-btn" [class.active]="diaryModalCompanion === 'with soph'" (click)="diaryModalCompanion = 'with soph'">With Soph</button>
-          <button type="button" class="format-btn" [class.active]="diaryModalCompanion === 'on my own'" (click)="diaryModalCompanion = 'on my own'">On My Own</button>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Tags</label>
-        <input type="text" [(ngModel)]="diaryModalTags" placeholder="Comma-separated…" autocomplete="off" />
-      </div>
-      <div class="form-group">
-        <label>Letterboxd URL</label>
-        <input type="text" [(ngModel)]="diaryModalUri" placeholder="https://letterboxd.com/film/…" />
-      </div>
-
-      <div class="modal-actions">
-        <button class="btn btn-ghost" (click)="closeDiaryAddModal()">Cancel</button>
-        <button class="btn btn-primary" (click)="saveDiaryEntry()" [disabled]="diaryModalSaving || !diaryModalName.trim()">
-          {{ diaryModalSaving ? 'Saving…' : 'Add Entry' }}
-        </button>
-      </div>
-      <div class="error-banner" *ngIf="diaryModalError">{{ diaryModalError }}</div>
-    </div>
-  </div>
 
 
 

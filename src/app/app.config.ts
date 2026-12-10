@@ -10,6 +10,12 @@ import { ProfileSetupComponent } from './profile-setup/profile-setup';
 import { ProfileGuard } from './guards/profile.guard';
 import { HomeComponent } from './home/home';
 import { COLLECTION_DEFINITIONS } from './collection-types';
+import { DiaryShellComponent } from './film-diary/diary-shell';
+import { DiaryLogComponent } from './film-diary/diary-log';
+import { DiaryBrowseComponent } from './film-diary/diary-browse';
+import { DiaryCollectionsComponent } from './film-diary/diary-collections';
+import { DiaryStatsComponent } from './film-diary/diary-stats';
+import { DiaryFilmComponent } from './film-diary/diary-film';
 
 const collectionGuards = [AuthGuard, ProfileGuard];
 const ownCollectionRoutes = COLLECTION_DEFINITIONS.map((definition) => ({
@@ -50,6 +56,20 @@ export const appConfig: ApplicationConfig = {
       { path: '', pathMatch: 'full', component: HomeComponent, canActivate: collectionGuards },
 
       { path: 'profile-setup', component: ProfileSetupComponent, canActivate: [AuthGuard] },
+
+      {
+        path: 'diary',
+        component: DiaryShellComponent,
+        canActivate: collectionGuards,
+        children: [
+          { path: '', component: DiaryLogComponent, title: 'Film Diary' },
+          { path: 'browse', component: DiaryBrowseComponent, title: 'Browse · Film Diary' },
+          { path: 'collections', component: DiaryCollectionsComponent, title: 'Collections · Film Diary' },
+          { path: 'collections/:flag', component: DiaryCollectionsComponent, title: 'Collections · Film Diary' },
+          { path: 'stats', component: DiaryStatsComponent, title: 'Stats · Film Diary' },
+          { path: 'film/:id', component: DiaryFilmComponent, title: 'Film · Film Diary' },
+        ],
+      },
 
       ...ownCollectionRoutes,
       ...wishlistRoutes,

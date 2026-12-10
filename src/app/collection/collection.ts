@@ -14,8 +14,6 @@ import { ProfileService } from '../profile.service';
 import { AuthRoleService } from '../auth-role.service';
 import { CollectionDefinition, getCollectionDefinition, normalizeEnabledCollections } from '../collection-types';
 import { TagColorService, TagColor } from '../tag-color.service';
-import { DiaryEntry } from '../diary.data';
-import { DiaryService } from '../diary.service';
 import { SupabaseService } from '../supabase.service';
 import { PosterService, PosterQuery, PosterOption } from '../poster.service';
 
@@ -68,31 +66,6 @@ export class CollectionComponent implements OnInit {
 
   public accountMenuOpen = false;
 
-  // ── Blu-ray diary ─────────────────────────────────────────
-  public bluraySubTab = signal<'collection' | 'diary'>('collection');
-  public diaryEntries = signal<DiaryEntry[]>([]);
-  public diaryLoaded = false;
-  public diarySearch = '';
-  public diarySortField: 'date' | 'title' | 'rating' = 'date';
-  public diarySortDir: 'asc' | 'desc' = 'desc';
-  public diaryRewatchFilter: boolean | null = null;
-  public diaryCompanionFilter: string | null = null;
-  public diaryPlatformFilter: string | null = null;
-
-  // ── Diary add modal ────────────────────────────────────────
-  public showDiaryAddModal = false;
-  public diaryModalName = '';
-  public diaryModalYear: number | null = null;
-  public diaryModalDate = '';
-  public diaryModalRating: number | null = null;
-  public diaryModalRewatch = false;
-  public diaryModalPlatform: string | null = null;
-  public diaryModalCompanion: string | null = null;
-  public diaryModalTags = '';
-  public diaryModalUri = '';
-  public diaryModalError = '';
-  public diaryModalSaving = false;
-
   private readonly auth = inject(AuthService);
   private readonly authRoles = inject(AuthRoleService);
   private readonly router = inject(Router);
@@ -101,7 +74,6 @@ export class CollectionComponent implements OnInit {
   private readonly profileService = inject(ProfileService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly tagColorService = inject(TagColorService);
-  private readonly diaryService = inject(DiaryService);
   private readonly supabase = inject(SupabaseService);
   private readonly posterService = inject(PosterService);
 
@@ -138,15 +110,8 @@ export class CollectionComponent implements OnInit {
     this.hiddenIds = await this.storage.loadHiddenIds(this.collectionKey);
     await this.loadTagColors();
     if (this.activeCollectionPath === 'bluray') {
-      void this.initDiaryData();
       void this.loadMissingPosters();
     }
-  }
-
-  private async initDiaryData() {
-    const entries = await this.diaryService.loadEntries();
-    this.diaryEntries.set(entries);
-    this.diaryLoaded = true;
   }
 
   // ── Movie posters (TMDb) ────────────────────────────────────
@@ -225,55 +190,6 @@ export class CollectionComponent implements OnInit {
     setTimeout(() => this.scrollSelectedPosterIntoView(), 0);
   }
 
-  public openAddDiary() {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    this.diaryModalName = '';
-    this.diaryModalYear = null;
-    this.diaryModalDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    this.diaryModalRating = null;
-    this.diaryModalRewatch = false;
-    this.diaryModalPlatform = null;
-    this.diaryModalCompanion = null;
-    this.diaryModalTags = '';
-    this.diaryModalUri = '';
-    this.diaryModalError = '';
-    this.diaryModalSaving = false;
-    this.showDiaryAddModal = true;
-  }
-
-  public closeDiaryAddModal() {
-    this.showDiaryAddModal = false;
-  }
-
-  public async saveDiaryEntry(): Promise<void> {
-    this.diaryModalError = '';
-    const name = this.diaryModalName.trim();
-    if (!name) { this.diaryModalError = 'Film title is required.'; return; }
-    const rawYear = this.diaryModalYear;
-    const year = rawYear !== null && Number.isFinite(rawYear) ? Math.round(rawYear) : null;
-    if (!year || year < 1888) { this.diaryModalError = 'Please enter a valid year.'; return; }
-    if (!this.diaryModalDate) { this.diaryModalError = 'Watch date is required.'; return; }
-    const extraTags = this.parseTags(this.diaryModalTags);
-    const tags = this.diaryModalCompanion ? [this.diaryModalCompanion, ...extraTags] : extraTags;
-    const entry: DiaryEntry = {
-      name,
-      year,
-      watchedDate: this.diaryModalDate,
-      rating: this.diaryModalRating,
-      rewatch: this.diaryModalRewatch,
-      platform: this.diaryModalPlatform,
-      tags,
-      letterboxdUri: this.diaryModalUri.trim(),
-    };
-    this.diaryModalSaving = true;
-    const ok = await this.diaryService.addEntry(entry);
-    this.diaryModalSaving = false;
-    if (!ok) { this.diaryModalError = 'Failed to save entry. Please try again.'; return; }
-    this.diaryEntries.update(list => [entry, ...list]);
-    this.closeDiaryAddModal();
-  }
-
   private save() {
     void this.storage.saveMovies(this.collectionKey, this.movies());
   }
@@ -334,6 +250,8 @@ export class CollectionComponent implements OnInit {
   public toggleAccountMenu() { this.accountMenuOpen = !this.accountMenuOpen; }
   public closeAccountMenu()  { this.accountMenuOpen = false; }
 
+
+  public openDiary() { void this.router.navigate(['/diary']); }
 
   public logOut() {
     this.closeAccountMenu();
@@ -576,64 +494,6 @@ export class CollectionComponent implements OnInit {
     this.colorPickerTag = null;
   }
 
-
-  // ── Blu-ray diary helpers ─────────────────────────────────
-  public setBluraySubTab(tab: 'collection' | 'diary') {
-    this.bluraySubTab.set(tab);
-    this.diarySearch = '';
-    this.diaryRewatchFilter = null;
-    this.diaryCompanionFilter = null;
-    this.diaryPlatformFilter = null;
-  }
-
-  public setDiarySort(field: 'date' | 'title' | 'rating') {
-    if (this.diarySortField === field) {
-      this.diarySortDir = this.diarySortDir === 'asc' ? 'desc' : 'asc';
-    } else {
-      this.diarySortField = field;
-      this.diarySortDir = field === 'date' ? 'desc' : 'asc';
-    }
-  }
-
-  public get filteredDiaryEntries(): DiaryEntry[] {
-    let list = [...this.diaryEntries()];
-    const q = this.diarySearch.trim().toLowerCase();
-    if (q) list = list.filter(e =>
-      e.name.toLowerCase().includes(q) ||
-      (e.platform ?? '').toLowerCase().includes(q) ||
-      e.tags.some(t => t.toLowerCase().includes(q))
-    );
-    if (this.diaryRewatchFilter !== null) list = list.filter(e => e.rewatch === this.diaryRewatchFilter);
-    if (this.diaryCompanionFilter) {
-      const cf = this.diaryCompanionFilter.toLowerCase();
-      list = list.filter(e => e.tags.some(t => t.toLowerCase() === cf));
-    }
-    if (this.diaryPlatformFilter === 'disc') {
-      list = list.filter(e => e.platform === 'Blu-ray' || e.platform === '4K Blu-ray' || e.platform === 'DVD');
-    } else if (this.diaryPlatformFilter) {
-      list = list.filter(e => e.platform === this.diaryPlatformFilter);
-    }
-    return list.sort((a, b) => {
-      let cmp = 0;
-      if (this.diarySortField === 'date')   cmp = a.watchedDate.localeCompare(b.watchedDate);
-      else if (this.diarySortField === 'title')  cmp = a.name.localeCompare(b.name);
-      else if (this.diarySortField === 'rating') cmp = (a.rating ?? 0) - (b.rating ?? 0);
-      return this.diarySortDir === 'asc' ? cmp : -cmp;
-    });
-  }
-
-  public get diaryTotal(): number { return this.diaryEntries().length; }
-
-  public diaryRatingStars(rating: number | null): string {
-    if (!rating) return '';
-    return '★'.repeat(Math.floor(rating)) + (rating % 1 >= 0.5 ? '½' : '');
-  }
-
-  public diaryFormatDate(dateStr: string): string {
-    if (!dateStr) return '';
-    const [y, m, d] = dateStr.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  }
 
   // ── Private helpers ────────────────────────────────────────
   private get baseCollectionKey(): string {

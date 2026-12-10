@@ -21,6 +21,8 @@ interface PosterResult {
   director?: string | null;
   /** Four-digit release year. Null if TMDb has none. */
   year?: string | null;
+  /** Running time in minutes. Null if TMDb has none. */
+  runtime?: number | null;
 }
 
 interface MovieMatch {
@@ -95,7 +97,7 @@ Deno.serve(async (request: Request) => {
 // TMDb search
 // ─────────────────────────────────────────────────────────────────────────────
 async function searchPoster(item: PosterQuery): Promise<PosterResult> {
-  const empty: PosterResult = { id: item.id, posterPath: null, tmdbId: null, director: null, year: null };
+  const empty: PosterResult = { id: item.id, posterPath: null, tmdbId: null, director: null, year: null, runtime: null };
   const title = (item.title ?? '').trim();
   if (!title) return empty;
 
@@ -112,11 +114,13 @@ async function searchPoster(item: PosterQuery): Promise<PosterResult> {
     const results: any[] = data.results ?? [];
     const best = pickBestMatch(title, results);
     if (!best) return empty;
+    const details = await fetchDetails(best.id);
     return {
       id: item.id,
       posterPath: best.poster_path ?? null,
       tmdbId: best.id ?? null,
-      director: await fetchDirector(best.id),
+      director: details.director,
+      runtime: details.runtime,
       year: typeof best.release_date === 'string' && best.release_date.length >= 4 ? best.release_date.slice(0, 4) : null,
     };
   } catch {
@@ -152,20 +156,24 @@ function normalizeTitle(value: unknown, ignoreArticle: boolean): string {
   return text.replace(/[^a-z0-9]/g, '');
 }
 
-async function fetchDirector(tmdbId: number): Promise<string | null> {
+async function fetchDetails(tmdbId: number): Promise<{ director: string | null; runtime: number | null }> {
   try {
-    const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}/credits`);
+    const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}`);
     url.searchParams.set('api_key', TMDB_API_KEY);
+    url.searchParams.set('append_to_response', 'credits');
     const res = await fetch(url.toString());
-    if (!res.ok) return null;
+    if (!res.ok) return { director: null, runtime: null };
     const data = await res.json();
     const names: string[] = [];
-    for (const person of data.crew ?? []) {
+    for (const person of data.credits?.crew ?? []) {
       if (person.job === 'Director' && !names.includes(person.name)) names.push(person.name);
     }
-    return names.length > 0 ? names.join(', ') : null;
+    return {
+      director: names.length > 0 ? names.join(', ') : null,
+      runtime: typeof data.runtime === 'number' && data.runtime > 0 ? data.runtime : null,
+    };
   } catch {
-    return null;
+    return { director: null, runtime: null };
   }
 }
 
