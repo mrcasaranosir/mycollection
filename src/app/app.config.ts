@@ -36,7 +36,13 @@ export const appConfig: ApplicationConfig = {
     provideAuth0({
       domain: 'dev-mmtohk0lfhr8tyuc.us.auth0.com',
       clientId: 'tYgU7fx1zmh5KHfCXFkTgD6no5fb3KC5',
-      authorizationParams: { redirect_uri: document.baseURI }
+      authorizationParams: { redirect_uri: document.baseURI },
+      // Keep people signed in between visits (including the iPhone home-screen app,
+      // where Safari blocks the cookie-based silent login): store the session on the
+      // device and renew it with rotating refresh tokens.
+      cacheLocation: 'localstorage',
+      useRefreshTokens: true,
+      useRefreshTokensFallback: false
     }),
     ConfirmationService,
     providePrimeNG({

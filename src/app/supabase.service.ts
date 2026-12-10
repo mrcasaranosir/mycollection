@@ -74,6 +74,13 @@ export class SupabaseService {
   }
 
   private async getToken(): Promise<string | null> {
+    // Renews the session with the refresh token if the ID token has expired,
+    // so a long-open tab or home-screen app keeps working.
+    try {
+      await firstValueFrom(this.auth.getAccessTokenSilently().pipe(take(1), timeout({ first: 10000 })));
+    } catch {
+      // Not signed in or offline: fall through and use whatever token is cached.
+    }
     return firstValueFrom(
       this.auth.idTokenClaims$.pipe(
         map(claims => {
