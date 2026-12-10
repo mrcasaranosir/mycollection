@@ -57,11 +57,16 @@ export class CollectionComponent implements OnInit {
   public isReadOnly = false;
   public loadError = '';
 
-  public hiddenIds = new Set<number>();
+  private readonly _hiddenIds = signal(new Set<number>());
+  public get hiddenIds(): Set<number> { return this._hiddenIds(); }
+  public set hiddenIds(value: Set<number>) { this._hiddenIds.set(value); }
 
   // tag color picker
   public colorPickerTag: string | null = null;
-  public tagColors: Record<string, TagColor> = {};
+  // Kept in signals so the page redraws when they arrive after the list (the app has no zone.js).
+  private readonly _tagColors = signal<Record<string, TagColor>>({});
+  public get tagColors(): Record<string, TagColor> { return this._tagColors(); }
+  public set tagColors(value: Record<string, TagColor>) { this._tagColors.set(value); }
   public showTagsModal = false;
 
   public accountMenuOpen = false;
