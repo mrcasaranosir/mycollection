@@ -81,6 +81,22 @@ export class PosterService {
     }
   }
 
+  /** Director and runtime for a specific TMDb film. */
+  public async fetchDetails(tmdbId: number): Promise<{ director: string | null; runtime: number | null } | null> {
+    const client = await this.supabase.getClient();
+    if (!client) return null;
+    try {
+      const { data, error } = await client.functions.invoke('tmdb-poster', {
+        body: { detailsTmdbId: tmdbId },
+      });
+      if (error) { console.warn('PosterService: details failed', error); return null; }
+      return data as { director: string | null; runtime: number | null };
+    } catch (err) {
+      console.warn('PosterService: details failed', err);
+      return null;
+    }
+  }
+
   /** All poster art TMDb has for a given movie, so the user can pick an alternate. */
   public async fetchPosterOptions(tmdbId: number): Promise<PosterOption[]> {
     const client = await this.supabase.getClient();

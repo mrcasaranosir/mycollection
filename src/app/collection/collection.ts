@@ -15,7 +15,7 @@ import { AuthRoleService } from '../auth-role.service';
 import { CollectionDefinition, getCollectionDefinition, normalizeEnabledCollections } from '../collection-types';
 import { TagColorService, TagColor } from '../tag-color.service';
 import { SupabaseService } from '../supabase.service';
-import { PosterService, PosterQuery, PosterOption } from '../poster.service';
+import { PosterService, PosterQuery, PosterOption, MovieMatch } from '../poster.service';
 
 type SortField = 'id' | 'title';
 type SortDir = 'asc' | 'desc';
@@ -169,6 +169,53 @@ export class CollectionComponent implements OnInit {
     selected?.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
   }
 
+  // ── "Which film?" picker (add/edit modal) ───────────────────
+  public filmMatches = signal<MovieMatch[]>([]);
+  public filmMatchesLoading = signal(false);
+  public filmMatchesSearched = signal(false);
+  private filmSearchSeq = 0;
+
+  /** Lists TMDb films with this title so the right one (e.g. 1933 vs 2005) can be picked. */
+  public async findFilmMatches(): Promise<void> {
+    const title = (this.modalMovie.title ?? '').trim();
+    const seq = ++this.filmSearchSeq;
+    if (!title) { this.filmMatches.set([]); this.filmMatchesSearched.set(false); return; }
+    const year = (this.modalMovie.releaseYear ?? '').trim();
+    this.filmMatchesLoading.set(true);
+    const [byYear, all] = await Promise.all([
+      /^\d{4}$/.test(year) ? this.posterService.searchMovies(title, year) : Promise.resolve([] as MovieMatch[]),
+      this.posterService.searchMovies(title),
+    ]);
+    if (seq !== this.filmSearchSeq) return;
+    const seen = new Set<number>();
+    const merged: MovieMatch[] = [];
+    const current = this.modalMovie.tmdbId;
+    for (const m of [...byYear, ...all]) {
+      if (seen.has(m.tmdbId)) continue;
+      seen.add(m.tmdbId);
+      merged.push(m);
+    }
+    // Keep the currently chosen film first so it's obvious which one is selected.
+    merged.sort((a, b) => (a.tmdbId === current ? -1 : 0) - (b.tmdbId === current ? -1 : 0));
+    this.filmMatchesLoading.set(false);
+    this.filmMatchesSearched.set(true);
+    this.filmMatches.set(merged.slice(0, 20));
+  }
+
+  /** Switches the entry to the chosen film: poster, year and director all follow it. */
+  public async pickFilm(match: MovieMatch): Promise<void> {
+    this.modalMovie.tmdbId = match.tmdbId;
+    this.modalMovie.posterPath = match.posterPath;
+    this.modalMovie.releaseYear = match.year ?? '';
+    this.modalMovie.director = '';
+    this.filmMatches.set([...this.filmMatches()]);
+    void this.loadPosterCarousel();
+    const details = await this.posterService.fetchDetails(match.tmdbId);
+    if (this.modalMovie.tmdbId !== match.tmdbId) return;
+    this.modalMovie.director = details?.director ?? '';
+    this.filmMatches.set([...this.filmMatches()]);
+  }
+
   private async loadPosterCarousel(): Promise<void> {
     this.posterCarouselOptions.set([]);
     const title = (this.modalMovie.title ?? '').trim();
@@ -308,6 +355,8 @@ export class CollectionComponent implements OnInit {
     this.isEditing = false;
     this.colorPickerTag = null;
     this.showModal = true;
+    this.filmMatches.set([]);
+    this.filmMatchesSearched.set(false);
     if (this.isBluRayCollection) void this.loadPosterCarousel();
   }
 
@@ -359,7 +408,12 @@ export class CollectionComponent implements OnInit {
     this.isEditing = true;
     this.colorPickerTag = null;
     this.showModal = true;
-    if (this.isBluRayCollection) void this.loadPosterCarousel();
+    this.filmMatches.set([]);
+    this.filmMatchesSearched.set(false);
+    if (this.isBluRayCollection) {
+      void this.loadPosterCarousel();
+      void this.findFilmMatches();
+    }
   }
 
   public openMovieMenu(movie: Movie, menu: { toggle(e: Event): void }, event: Event) {

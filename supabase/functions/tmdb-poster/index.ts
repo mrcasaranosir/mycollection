@@ -45,6 +45,7 @@ interface RequestBody {
   searchTitle?: string;
   searchYear?: string;
   posterTmdbId?: number;
+  detailsTmdbId?: number;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -67,6 +68,10 @@ Deno.serve(async (request: Request) => {
 
     if (typeof body.posterTmdbId === 'number') {
       return json({ posters: await fetchPosterOptions(body.posterTmdbId) });
+    }
+
+    if (typeof body.detailsTmdbId === 'number') {
+      return json(await fetchDetails(body.detailsTmdbId));
     }
 
     if (typeof body.searchTitle === 'string' && body.searchTitle.trim()) {
@@ -188,7 +193,7 @@ async function searchMovies(title: string, year?: string): Promise<MovieMatch[]>
   if (!res.ok) return [];
   const data = await res.json();
   const results: any[] = data.results ?? [];
-  return results.slice(0, 10).map((r) => ({
+  return results.slice(0, 20).map((r) => ({
     tmdbId: r.id,
     title: r.title,
     year: typeof r.release_date === 'string' && r.release_date.length >= 4 ? r.release_date.slice(0, 4) : null,

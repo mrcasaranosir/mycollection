@@ -253,11 +253,39 @@
           [(ngModel)]="modalMovie.title"
           [placeholder]="itemLabel + ' title...'"
           (keyup.enter)="saveModal()"
+          (blur)="isBluRayCollection && findFilmMatches()"
           autofocus
         />
       </div>
 
       <ng-container *ngIf="isBluRayCollection">
+        <div class="form-group film-match-group">
+          <label>
+            Which film?
+            <button type="button" class="film-match-find" (click)="findFilmMatches()" [disabled]="!modalMovie.title?.trim()">
+              <i class="pi pi-search"></i> Find
+            </button>
+          </label>
+          <div class="film-match-list">
+            <i *ngIf="filmMatchesLoading()" class="pi pi-spin pi-spinner film-match-spinner"></i>
+            <button
+              type="button"
+              class="film-match"
+              *ngFor="let match of filmMatches()"
+              [class.is-selected]="match.tmdbId === modalMovie.tmdbId"
+              (click)="pickFilm(match)"
+            >
+              <img *ngIf="posterUrl(match.posterPath) as src" [src]="src" alt="" loading="lazy" />
+              <span *ngIf="!match.posterPath" class="film-match-noimg"><i class="pi pi-video"></i></span>
+              <span class="film-match-title">{{ match.title }}</span>
+              <span class="film-match-year">{{ match.year || '—' }}</span>
+              <i class="pi pi-check film-match-check" *ngIf="match.tmdbId === modalMovie.tmdbId"></i>
+            </button>
+            <span class="film-match-hint" *ngIf="!filmMatchesLoading() && filmMatches().length === 0">
+              {{ filmMatchesSearched() ? 'No films found with that title' : 'Type a title, then tap Find to pick the exact film' }}
+            </span>
+          </div>
+        </div>
         <div class="form-group">
           <label>Director</label>
           <input type="text" [(ngModel)]="modalMovie.director" placeholder="Director name" />
