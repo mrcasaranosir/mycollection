@@ -411,6 +411,34 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   letter-spacing: -0.01em;
 }
 
+.price-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+
+  > .pi {
+    color: #8f93c5;
+    font-size: 0.8rem;
+  }
+}
+
+.price-link {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(143, 147, 197, 0.35);
+  color: #c9cbf0;
+  font-size: 0.75rem;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover {
+    background: rgba(143, 147, 197, 0.15);
+    border-color: rgba(143, 147, 197, 0.6);
+  }
+}
+
 .bluray-meta-row {
   display: flex;
   flex-wrap: wrap;
