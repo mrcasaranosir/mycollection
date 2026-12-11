@@ -25,6 +25,23 @@ export class ProfileService {
     return this.loadByAuth0Id(userId);
   }
 
+  /**
+   * Like loadByAuth0Id, but throws if the profile couldn't be checked (e.g. the
+   * login had expired), so callers never mistake an error for "no profile yet".
+   */
+  public async loadByAuth0IdStrict(auth0Id: string): Promise<Profile | null> {
+    const client = await this.supabase.getClient();
+    if (!client) throw new Error('Database unavailable');
+    const { data, error } = await client.from('profiles')
+      .select(PUBLIC_PROFILE_FIELDS)
+      .eq('auth0_id', auth0Id)
+      .maybeSingle();
+    if (error) throw error;
+    const profile = this.normalizeProfile(data);
+    if (profile) this.current.set(profile);
+    return profile;
+  }
+
   public async loadByAuth0Id(auth0Id: string): Promise<Profile | null> {
     const client = await this.supabase.getClient();
     if (!client) return null;

@@ -10,10 +10,10 @@
 
     <ng-template #loggedOut>
       <section class="auth-card">
-        <p class="auth-card__eyebrow">Auth0 Protected App</p>
-        <h1>Sign in to access your collection</h1>
+        <p class="auth-card__eyebrow">MyCollection</p>
+        <h1>Taking you to the login page…</h1>
         <p class="auth-card__copy">
-          This app now uses Auth0 Universal Login for authentication.
+          If nothing happens, tap Log In.
         </p>
 
         <p class="auth-card__error" *ngIf="authErrorMessage$ | async as errorMessage">

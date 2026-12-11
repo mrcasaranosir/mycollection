@@ -73,25 +73,60 @@ export class SupabaseService {
     }
   }
 
-  private async getToken(): Promise<string | null> {
-    // Renews the session with the refresh token if the ID token has expired,
-    // so a long-open tab or home-screen app keeps working.
+  /**
+   * Returns a valid (unexpired) Auth0 ID token for Supabase.
+   * If the stored one has expired it is renewed with the refresh token; if that
+   * isn't possible the user is sent to the Auth0 login page, so the site never
+   * talks to the database with an expired login.
+   */
+  public async ensureFreshSession(): Promise<string | null> {
+    const current = await this.readIdToken();
+    if (current && !isExpiring(current.exp)) return current.raw;
+
     try {
-      await firstValueFrom(this.auth.getAccessTokenSilently().pipe(take(1), timeout({ first: 10000 })));
+      // Bypass the cache: the access token can outlive the ID token, so a normal
+      // silent call may hand back the cached access token without renewing anything.
+      await firstValueFrom(this.auth.getAccessTokenSilently({ cacheMode: 'off' }).pipe(take(1), timeout({ first: 15000 })));
+      const renewed = await this.readIdToken();
+      if (renewed && !isExpiring(renewed.exp)) return renewed.raw;
     } catch {
-      // Not signed in or offline: fall through and use whatever token is cached.
+      // Refresh token missing or expired: fall through to a fresh login.
     }
+
+    if (!this.redirecting) {
+      this.redirecting = true;
+      const target = window.location.pathname + window.location.search;
+      void firstValueFrom(this.auth.loginWithRedirect({ appState: { target } }));
+    }
+    return null;
+  }
+
+  private redirecting = false;
+
+  private async getToken(): Promise<string | null> {
+    return this.ensureFreshSession();
+  }
+
+  private readIdToken(): Promise<{ raw: string; exp: number | null } | null> {
     return firstValueFrom(
       this.auth.idTokenClaims$.pipe(
-        map(claims => {
-          const raw = (claims as Record<string, unknown> | null | undefined)?.['__raw'];
-          return typeof raw === 'string' ? raw : null;
-        }),
-        filter((t): t is string => t !== null),
         take(1),
+        map(claims => {
+          const c = claims as Record<string, unknown> | null | undefined;
+          const raw = c?.['__raw'];
+          const exp = c?.['exp'];
+          return typeof raw === 'string' ? { raw, exp: typeof exp === 'number' ? exp : null } : null;
+        }),
         timeout({ first: 5000 }),
         catchError(() => of(null))
       )
     );
   }
+
+}
+
+/** True when a token expiry (seconds since 1970) is in the past or within the next minute. */
+function isExpiring(exp: number | null): boolean {
+  if (exp === null) return false;
+  return exp * 1000 - Date.now() < 60_000;
 }

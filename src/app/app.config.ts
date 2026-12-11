@@ -1,13 +1,14 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import { provideAuth0, AuthGuard } from '@auth0/auth0-angular';
+import { provideAuth0 } from '@auth0/auth0-angular';
 import Aura from '@primeuix/themes/aura';
 import { ConfirmationService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { CollectionComponent } from './collection/collection';
 import { ProfileSetupComponent } from './profile-setup/profile-setup';
-import { ProfileGuard } from './guards/profile.guard';
+import { NoProfileGuard, ProfileGuard } from './guards/profile.guard';
+import { SessionGuard } from './guards/session.guard';
 import { HomeComponent } from './home/home';
 import { COLLECTION_DEFINITIONS } from './collection-types';
 import { DiaryShellComponent } from './film-diary/diary-shell';
@@ -17,7 +18,7 @@ import { DiaryCollectionsComponent } from './film-diary/diary-collections';
 import { DiaryStatsComponent } from './film-diary/diary-stats';
 import { DiaryFilmComponent } from './film-diary/diary-film';
 
-const collectionGuards = [AuthGuard, ProfileGuard];
+const collectionGuards = [SessionGuard, ProfileGuard];
 const ownCollectionRoutes = COLLECTION_DEFINITIONS.map((definition) => ({
   path: definition.path,
   component: CollectionComponent,
@@ -55,7 +56,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter([
       { path: '', pathMatch: 'full', component: HomeComponent, canActivate: collectionGuards },
 
-      { path: 'profile-setup', component: ProfileSetupComponent, canActivate: [AuthGuard] },
+      { path: 'profile-setup', component: ProfileSetupComponent, canActivate: [SessionGuard, NoProfileGuard] },
 
       {
         path: 'diary',

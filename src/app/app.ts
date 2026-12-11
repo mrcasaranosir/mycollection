@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
-import { map } from 'rxjs';
+import { combineLatest, filter, map, take } from 'rxjs';
 import { AuthRoleService } from './auth-role.service';
 
 @Component({
@@ -38,6 +38,19 @@ export class App {
       return String(error);
     })
   );
+
+  constructor() {
+    // Signed out: go straight to the Auth0 login page instead of showing a "Log in" card.
+    // The card is only shown if Auth0 reports an error, so a failed login can't loop.
+    combineLatest([this.auth.isLoading$, this.auth.isAuthenticated$, this.auth.error$])
+      .pipe(filter(([loading]) => !loading), take(1))
+      .subscribe(([, signedIn, error]) => {
+        if (!signedIn && !error) {
+          const target = window.location.pathname + window.location.search;
+          void this.auth.loginWithRedirect({ appState: { target } });
+        }
+      });
+  }
 
   protected logIn() {
     void this.auth.loginWithRedirect();
