@@ -236,16 +236,11 @@ export class CollectionComponent implements OnInit {
   }
   public get isBluRayCollection() { return this.activeCollectionPath === 'bluray'; }
 
-  /** One-tap price checks for a wishlist item at the main UK shops. */
+  /** One-tap Blu-ray.com price comparison for a wishlist item. */
   public priceLinks(movie: Movie): { name: string; url: string }[] {
-    const q = encodeURIComponent(`${movie.title} blu-ray`);
     const t = encodeURIComponent(movie.title);
     return [
       { name: 'Blu-ray.com', url: `https://www.blu-ray.com/search/?quicksearch=1&quicksearch_country=UK&quicksearch_keyword=${t}&section=bluraymovies` },
-      { name: 'Amazon', url: `https://www.amazon.co.uk/s?k=${q}&i=dvd` },
-      { name: 'Zavvi', url: `https://www.zavvi.com/search?q=${q}` },
-      { name: 'HMV', url: `https://hmv.com/search?searchtext=${q}` },
-      { name: 'eBay', url: `https://www.ebay.co.uk/sch/i.html?_nkw=${q}` },
     ];
   }
   public get primarySortField(): SortField { return 'id'; }

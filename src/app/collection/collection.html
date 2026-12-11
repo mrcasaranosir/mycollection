@@ -165,7 +165,7 @@
             <p *ngIf="movie.notes" class="item-note">{{ movie.notes }}</p>
             <div class="price-links" *ngIf="isWishlist && isBluRayCollection">
               <i class="pi pi-tag"></i>
-              <a *ngFor="let shop of priceLinks(movie)" class="price-link" [href]="shop.url" target="_blank" rel="noopener">{{ shop.name }}</a>
+              <a *ngFor="let shop of priceLinks(movie)" class="price-link" [href]="shop.url" target="_blank" rel="noopener">Check prices on {{ shop.name }}</a>
             </div>
           </div>
 
