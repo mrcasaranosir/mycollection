@@ -1,14 +1,17 @@
+// App shell (login card) — shared amethyst tokens.
+@use '../styles/tokens' as *;
+
 .auth-shell {
   min-height: 100vh;
-  background: #07070f;
+  background: $bg;
 }
 
 .auth-shell__loading {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  color: #4a4c68;
-  background: #07070f;
+  color: $text-lo;
+  background: $bg;
   font-size: 0.9rem;
 }
 
@@ -19,9 +22,9 @@
   gap: 1.2rem;
   padding: 2rem;
   background:
-    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(99, 102, 241, 0.2), transparent),
-    #07070f;
-  color: #e8eaf4;
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(155, 122, 232, 0.2), transparent),
+    $bg;
+  color: $text-hi;
   text-align: center;
 
   h1 {
@@ -29,12 +32,12 @@
     font-weight: 800;
     line-height: 1;
     letter-spacing: -0.045em;
-    color: #f0f0f8;
+    color: $text-hi;
   }
 }
 
 .auth-card__eyebrow {
-  color: #6366f1;
+  color: $accent;
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-size: 0.72rem;
@@ -44,13 +47,13 @@
 .auth-card__copy {
   max-width: 34rem;
   margin: 0 auto;
-  color: #4a4c68;
+  color: $text-lo;
   line-height: 1.6;
   font-size: 0.95rem;
 }
 
 .auth-card__error {
-  color: #fca5a5;
+  color: $danger;
   font-size: 0.9rem;
 }
 
@@ -77,24 +80,24 @@
 }
 
 .auth-button--primary {
-  background: #6366f1;
+  background: $accent;
   color: #fff;
-  box-shadow: 0 4px 18px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 18px rgba(155, 122, 232, 0.35);
 
   &:hover {
-    background: #7375f3;
-    box-shadow: 0 6px 24px rgba(99, 102, 241, 0.5);
+    background: $accent-hi;
+    box-shadow: 0 6px 24px rgba(155, 122, 232, 0.5);
   }
 }
 
 .auth-button--secondary {
   background: transparent;
-  border-color: #1e1e30;
-  color: #6b6d90;
+  border-color: $border;
+  color: $text-mid;
 
   &:hover {
-    background: #0e0e1c;
-    border-color: #2e2e48;
-    color: #a0a2c0;
+    background: $surface;
+    border-color: $border-strong;
+    color: $text;
   }
 }

@@ -1,26 +1,14 @@
-// Planning — same design tokens as the Blu-ray collection pages.
-$bg:          #07070f;
-$surface:     #0c0c18;
-$raised:      #10101e;
-$raised-2:    #15152a;
-$border:      #191928;
-$border-mid:  #22223a;
-$border-hi:   #2e2e50;
-$text-hi:     #eeeef8;
-$text:        #c9cae0;
-$text-mid:    #7a7b9a;
-$text-lo:     #4a4b66;
-$accent:      #6366f1;
-$accent-soft: rgba(99, 102, 241, 0.14);
-$accent-text: #a5a8ff;
-$cinema:      #e0a040;
-$cinema-soft: rgba(224, 160, 64, 0.14);
-$physical:    #4fb3a6;
-$physical-soft: rgba(79, 179, 166, 0.14);
-$done:        #4ade80;
-$danger:      #f87171;
-$radius:      10px;
-$radius-sm:   7px;
+// Planning — shared amethyst tokens.
+@use '../../styles/tokens' as *;
+$border-mid:    $border-strong;
+$border-hi:     $border-strong;
+$accent-text:   $accent-hi;
+// Release markers: cinema = lilac, disc = neutral; watched uses the accent. Green is kept for "confirmed" only.
+$cinema:        $accent-hi;
+$cinema-soft:   rgba(184, 161, 245, 0.12);
+$physical:      $text-mid;
+$physical-soft: rgba(178, 170, 189, 0.10);
+$done:          $accent;
 
 .pl {
   min-height: 100vh;
@@ -147,7 +135,7 @@ $radius-sm:   7px;
   .pi { font-size: 0.8rem; }
   &:hover:not(:disabled) { background: $raised-2; border-color: $border-hi; color: $text-hi; }
   &:disabled { opacity: 0.45; cursor: default; }
-  &--primary { background: $accent; border-color: $accent; color: #fff; &:hover:not(:disabled) { background: #5558e6; border-color: #5558e6; color: #fff; } }
+  &--primary { background: $accent; border-color: $accent; color: $accent-ink; &:hover:not(:disabled) { background: $accent-hi; border-color: $accent-hi; color: $accent-ink; } }
   &--ghost { background: transparent; border-color: transparent; color: $text-mid; &:hover:not(:disabled) { background: $raised; border-color: $border-mid; } &.is-on { color: $accent-text; background: $accent-soft; } }
   &--danger { color: $danger; &:hover:not(:disabled) { color: #fca5a5; border-color: rgba($danger, 0.5); } }
   &--small { padding: 5px 10px; font-size: 0.78rem; }
@@ -279,7 +267,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   background: $raised-2;
   color: $text-mid;
   &--new { background: $cinema-soft; color: $cinema; }
-  &--ok { background: rgba($done, 0.12); color: $done; }
+  &--ok { background: rgba($ok, 0.14); color: $ok; }
   &--src { background: $raised; color: $text-mid; font-weight: 600; }
 }
 
@@ -308,7 +296,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
     border-radius: 3px;
     background: $border-mid;
     overflow: hidden;
-    span { display: block; height: 100%; background: linear-gradient(90deg, $accent, #8b8ff0); border-radius: 3px; transition: width 0.3s ease; }
+    span { display: block; height: 100%; background: linear-gradient(90deg, $accent, $accent-hi); border-radius: 3px; transition: width 0.3s ease; }
   }
   &__label { color: $text-mid; font-size: 0.72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
   &--thin .pl-progress__bar { height: 3px; }
@@ -374,7 +362,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   align-items: center;
   gap: 12px;
   padding: 9px 8px 9px 14px;
-  background: #1a1a30;
+  background: $raised;
   border: 1px solid $border-hi;
   border-radius: $radius;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -400,7 +388,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   gap: 6px;
   padding: 8px 10px;
   max-width: calc(100vw - 24px);
-  background: #15152a;
+  background: $raised-2;
   border: 1px solid $border-hi;
   border-radius: 12px;
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
@@ -416,7 +404,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   z-index: 301;
   width: 220px;
   padding: 5px;
-  background: #16162b;
+  background: $raised;
   border: 1px solid $border-hi;
   border-radius: $radius;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
@@ -581,10 +569,10 @@ textarea.pl-input { resize: vertical; width: 100%; }
   display: grid;
   place-items: center;
   cursor: pointer;
-  color: #fff;
+  color: $accent-ink;
   .pi { font-size: 0.62rem; font-weight: 700; }
   &:hover { border-color: $accent; }
-  &.is-on { background: $done; border-color: $done; color: #052e16; }
+  &.is-on { background: $done; border-color: $done; color: $accent-ink; }
   &.is-skip { background: $raised-2; border-color: $text-lo; color: $text-mid; }
 }
 
@@ -616,7 +604,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
 .cdk-drag-preview {
   box-sizing: border-box;
   border-radius: $radius-sm;
-  background: #1a1a32;
+  background: $raised;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
   color: $text;
   opacity: 0.95;
@@ -729,10 +717,10 @@ textarea.pl-input { resize: vertical; width: 100%; }
   gap: 4px;
   cursor: pointer;
   position: relative;
-  &:hover { background: #0b0b17; }
-  &.is-weekend { background: #09091a; }
-  &.is-out { background: #05050b; cursor: default; .pl-day__num { color: $text-lo; opacity: 0.5; } }
-  &.is-today .pl-day__num { background: $accent; color: #fff; }
+  &:hover { background: $surface; }
+  &.is-weekend { background: $surface; }
+  &.is-out { background: #0C0A11; cursor: default; .pl-day__num { color: $text-lo; opacity: 0.5; } }
+  &.is-today .pl-day__num { background: $accent; color: $accent-ink; }
   &__num { align-self: flex-end; min-width: 22px; height: 22px; padding: 0 5px; display: grid; place-items: center; border-radius: 11px; color: $text-mid; font-size: 0.76rem; font-weight: 600; }
   &__list { flex: 1; display: flex; flex-direction: column; gap: 4px; min-height: 26px; }
   &__list.cdk-drop-list-dragging, &__list.cdk-drop-list-receiving { background: $accent-soft; border-radius: 6px; }
@@ -940,7 +928,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
-  background: #0e0e1c;
+  background: $surface;
   border: 1px solid $border-hi;
   border-radius: 14px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
@@ -1079,7 +1067,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
     font-size: 0.8rem;
     cursor: pointer;
     &:hover { border-color: $border-hi; }
-    &.is-on { background: $accent; border-color: $accent; color: #fff; }
+    &.is-on { background: $accent; border-color: $accent; color: $accent-ink; }
   }
   &__none { grid-column: 1 / -1; }
 }
@@ -1141,4 +1129,16 @@ textarea.pl-input { resize: vertical; width: 100%; }
   .pl-bulk { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .pl-toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .pl-tray__film { max-width: 100%; flex: 1 1 100%; }
+}
+
+
+// Phones: 44px touch targets for the controls people tap most
+@media (max-width: 760px) {
+  .pl-icon-btn { width: 44px; height: 44px; }
+  .pl-btn { min-height: 44px; }
+  .pl-btn--small { min-height: 40px; }
+  .pl-check { width: 26px; height: 26px; }
+  .pl-row__handle { width: 28px; min-height: 40px; }
+  .pl-seg button { min-height: 40px; }
+  .pl-select, .pl-input, .pl-search input { min-height: 44px; }
 }

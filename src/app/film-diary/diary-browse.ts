@@ -24,12 +24,20 @@ type SortKey = 'watched' | 'rating' | 'title' | 'release';
       <input type="search" placeholder="Search your films, directors, tags…" [ngModel]="query()" (ngModelChange)="query.set($event); limit.set(60)" />
     </label>
 
-    <section class="fd-panel fd-browse-filters">
+    <button type="button" class="fd-filter-toggle" [class.is-open]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"
+            [attr.aria-expanded]="filtersOpen()" aria-controls="fd-browse-filters">
+      <i class="pi pi-sliders-h" aria-hidden="true"></i>
+      <span>Filters @if (activeFilters()) { <b>{{ activeFilters() }} on</b> }</span>
+      <span class="fd-filter-toggle__count">{{ results().length }} {{ results().length === 1 ? 'film' : 'films' }}</span>
+      <i class="pi" [class.pi-chevron-down]="!filtersOpen()" [class.pi-chevron-up]="filtersOpen()" aria-hidden="true"></i>
+    </button>
+
+    <section id="fd-browse-filters" class="fd-panel fd-browse-filters" [class.is-open]="filtersOpen()">
       <div class="fd-browse-filters__col">
         <span class="fd-filters__label">Categories</span>
         <div class="fd-chips">
           @for (f of flagList; track f.key) {
-            <button class="fd-chip" [class.is-on]="selectedFlags().includes(f.key)" (click)="toggleFlag(f.key)">
+            <button class="fd-chip" [class.is-on]="selectedFlags().includes(f.key)" [attr.aria-pressed]="selectedFlags().includes(f.key)" (click)="toggleFlag(f.key)">
               <i class="pi {{ f.icon }}"></i> {{ f.label }}
             </button>
           }
@@ -78,7 +86,7 @@ type SortKey = 'watched' | 'rating' | 'title' | 'release';
           <button [class.is-on]="view() === 'grid'" (click)="view.set('grid')" aria-label="Grid view"><i class="pi pi-th-large"></i></button>
           <button [class.is-on]="view() === 'list'" (click)="view.set('list')" aria-label="List view"><i class="pi pi-list"></i></button>
         </div>
-        @if (isFiltered()) { <button class="fd-link-btn" (click)="reset()">Reset</button> }
+        @if (isFiltered()) { <button type="button" class="fd-btn fd-btn--ghost fd-btn--small" (click)="reset()"><i class="pi pi-filter-slash" aria-hidden="true"></i>Clear filters</button> }
       </div>
     </div>
 
@@ -126,6 +134,10 @@ export class DiaryBrowseComponent {
   public readonly fromYear = signal<number | null>(null);
   public readonly toYear = signal<number | null>(null);
   public readonly rewatch = signal<boolean | null>(null);
+  public readonly filtersOpen = signal(false);
+  /** How many filters (not the search) are switched on — shown on the phone filter button. */
+  public readonly activeFilters = computed(() =>
+    this.selectedFlags().length + (this.minRating() ? 1 : 0) + (this.fromYear() !== null || this.toYear() !== null ? 1 : 0) + (this.rewatch() !== null ? 1 : 0));
   public readonly sort = signal<SortKey>('watched');
   public readonly view = signal<'grid' | 'list'>('grid');
   public readonly limit = signal(60);

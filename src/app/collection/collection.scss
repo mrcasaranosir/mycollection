@@ -1,22 +1,10 @@
-// ─────────────────────────────────────────────────────────
-// Design tokens
-// ─────────────────────────────────────────────────────────
-$bg:          #07070f;
-$surface:     #0c0c18;
-$raised:      #10101e;
-$border:      #191928;
-$border-mid:  #22223a;
-$text-hi:     #eeeef8;
-$text-mid:    #7a7b9a;
-$text-lo:     #35364e;
-$accent:      #6366f1;
-$accent-glow: rgba(99, 102, 241, 0.18);
-$plat-color:  #9b59f5;
-$plat-glow:   rgba(139, 92, 246, 0.2);
+// Blu-ray Collection / Wishlist — shared amethyst tokens.
+@use '../../styles/tokens' as *;
+$border-mid:  $border-strong;
+$accent-glow: $accent-soft;
+$plat-color:  $accent;
+$plat-glow:   $accent-soft;
 
-// ─────────────────────────────────────────────────────────
-// Page shell
-// ─────────────────────────────────────────────────────────
 .col-view {
   min-height: 100vh;
   background: $bg;
@@ -74,13 +62,13 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   &:hover {
     background: $raised;
     color: $text-mid;
-    border-color: #2e2e50;
+    border-color: $border-strong;
   }
 
   &.is-active {
     background: rgba($plat-color, 0.12);
     border-color: rgba($plat-color, 0.4);
-    color: #c084fc;
+    color: $accent-hi;
 
     &:hover { background: rgba($plat-color, 0.2); }
   }
@@ -246,17 +234,17 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   padding: 9px 18px;
   background: $accent;
   border: none;
-  color: #fff;
+  color: $accent-ink;
   border-radius: 8px;
   font-size: 0.87rem;
   font-weight: 700;
   letter-spacing: 0.01em;
-  box-shadow: 0 2px 16px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 2px 16px rgba(155, 122, 232, 0.3);
   transition: background 0.15s, box-shadow 0.15s, transform 0.12s;
 
   &:hover {
-    background: #7375f3;
-    box-shadow: 0 4px 24px rgba(99, 102, 241, 0.45);
+    background: $accent-hi;
+    box-shadow: 0 4px 24px rgba(155, 122, 232, 0.45);
     transform: translateY(-1px);
   }
 }
@@ -406,7 +394,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 .item-title {
   font-size: 0.97rem;
   font-weight: 600;
-  color: #d8d9ef;
+  color: $text;
   line-height: 1.3;
   letter-spacing: -0.01em;
 }
@@ -419,24 +407,29 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   margin-top: 8px;
 
   > .pi {
-    color: #8f93c5;
+    color: $text-mid;
     font-size: 0.8rem;
   }
 }
 
 .price-link {
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(143, 147, 197, 0.35);
-  color: #c9cbf0;
-  font-size: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid $border-strong;
+  background: transparent;
+  color: $text;
+  font-size: 0.78rem;
+  font-weight: 600;
   text-decoration: none;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  .pi { font-size: 0.68rem; color: $text-mid; }
 
-  &:hover {
-    background: rgba(143, 147, 197, 0.15);
-    border-color: rgba(143, 147, 197, 0.6);
-  }
+  &:hover { background: $raised; border-color: $accent-line; color: $text-hi; }
+  &:focus-visible { outline: 2px solid $accent; outline-offset: 2px; }
 }
 
 .bluray-meta-row {
@@ -444,7 +437,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   flex-wrap: wrap;
   gap: 6px 12px;
   margin-top: 5px;
-  color: #8f93c5;
+  color: $text-mid;
   font-size: 0.8rem;
   line-height: 1.4;
 
@@ -486,7 +479,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   &-4 { background: #091820; color: #38bdf8; border-color: #0c4a6e; }
   &-5 { background: #1c1508; color: #fbbf24; border-color: #78350f; }
 
-  &-platform { background: #0e0e2c; color: #818cf8; border-color: #1e1e6e; }
+  &-platform { background: #0e0e2c; color: $accent-hi; border-color: #1e1e6e; }
   &-disc     { background: #091a10; color: #22c55e; border-color: #14532d; }
   &-digital  { background: #091020; color: #3b82f6; border-color: #1d3a7a; }
 }
@@ -513,13 +506,14 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   flex-shrink: 0;
 }
 
-// Actions fade in on hover
+// Actions are always shown (touch has no hover); quieter until the row is hovered or focused.
 .item-actions {
-  opacity: 0;
+  opacity: 0.75;
   transition: opacity 0.12s;
 }
 
-.item-row:hover .item-actions {
+.item-row:hover .item-actions,
+.item-row:focus-within .item-actions {
   opacity: 1;
 }
 
@@ -552,7 +546,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 }
 
 :host ::ng-deep .movie-menu.p-menu {
-  background: #0e0e1c;
+  background: $surface;
   border: 1px solid $border-mid;
   border-radius: 10px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
@@ -560,7 +554,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 }
 
 :host ::ng-deep .movie-menu .p-menu-item-link {
-  color: #c0c2de;
+  color: $text;
   padding: 9px 14px;
   font-size: 0.87rem;
   border-radius: 6px;
@@ -572,14 +566,14 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 :host ::ng-deep .movie-menu .p-menu-item-icon { margin-right: 10px; font-size: 0.82rem; }
 
 :host ::ng-deep .p-confirmpopup {
-  background: #0e0e1c;
+  background: $surface;
   border: 1px solid $border-mid;
   border-radius: 12px;
   color: $text-hi;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
 }
 
-:host ::ng-deep .p-confirmpopup .p-confirmpopup-message { color: #c0c2de; }
+:host ::ng-deep .p-confirmpopup .p-confirmpopup-message { color: $text; }
 :host ::ng-deep .p-confirmpopup .p-button.p-confirm-popup-accept { background: #dc2626; border-color: #dc2626; border-radius: 7px; }
 :host ::ng-deep .p-confirmpopup .p-button.p-confirm-popup-reject { color: $text-mid; }
 
@@ -808,7 +802,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   &.active {
     background: rgba($accent, 0.12);
     border-color: rgba($accent, 0.5);
-    color: #818cf8;
+    color: $accent-hi;
   }
 }
 
@@ -837,12 +831,12 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 
   &-primary {
     background: $accent;
-    color: #fff;
-    box-shadow: 0 2px 14px rgba(99, 102, 241, 0.3);
+    color: $accent-ink;
+    box-shadow: 0 2px 14px rgba(155, 122, 232, 0.3);
 
     &:hover {
-      background: #7375f3;
-      box-shadow: 0 4px 20px rgba(99, 102, 241, 0.45);
+      background: $accent-hi;
+      box-shadow: 0 4px 20px rgba(155, 122, 232, 0.45);
       transform: translateY(-1px);
     }
 
@@ -896,7 +890,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   left: 0;
   right: 0;
   z-index: 50;
-  background: #0e0e1c;
+  background: $surface;
   border: 1px solid $border-mid;
   border-radius: 8px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
@@ -960,7 +954,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   flex-wrap: wrap;
   gap: 5px;
   padding: 10px;
-  background: #0e0e1c;
+  background: $surface;
   border: 1px solid $border-mid;
   border-radius: 10px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
@@ -1002,7 +996,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 
   &.is-open {
     background: $raised;
-    border-color: #2e2e50;
+    border-color: $border-strong;
     color: $text-mid;
   }
 }
@@ -1025,7 +1019,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   padding: 6px;
   border: 1px solid $border-mid;
   border-radius: 12px;
-  background: rgba(9, 9, 20, 0.97);
+  background: rgba(25, 21, 34, 0.98);
   backdrop-filter: blur(20px);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
 }
@@ -1061,7 +1055,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   border-radius: 4px;
   background: rgba($accent, 0.12);
   border: 1px solid rgba($accent, 0.25);
-  color: #818cf8;
+  color: $accent-hi;
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1089,7 +1083,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 
   &:hover {
     background: $raised;
-    color: #c0c2de;
+    color: $text;
   }
 
   &--danger {
@@ -1189,7 +1183,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   height: 18px;
   border-radius: 50%;
   background: $accent;
-  color: #fff;
+  color: $accent-ink;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1230,7 +1224,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   cursor: pointer;
   transition: border-color 0.13s, color 0.13s, background 0.13s;
 
-  &:hover { border-color: $accent; color: #818cf8; background: $raised; }
+  &:hover { border-color: $accent; color: $accent-hi; background: $raised; }
 }
 
 // ─────────────────────────────────────────────────────────
@@ -1263,9 +1257,9 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   gap: 5px;
   padding: 3px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(143, 147, 197, 0.35);
+  border: 1px solid rgba(178, 170, 189, 0.35);
   background: transparent;
-  color: #c9cbf0;
+  color: $text;
   font-size: 0.75rem;
   cursor: pointer;
 
@@ -1285,7 +1279,7 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 
 .film-match-spinner,
 .film-match-hint {
-  color: #8f93c5;
+  color: $text-mid;
   font-size: 0.8rem;
   align-self: center;
 }
@@ -1300,12 +1294,12 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   padding: 4px;
   border-radius: 8px;
   border: 2px solid transparent;
-  background: rgba(143, 147, 197, 0.08);
-  color: #c9cbf0;
+  background: rgba(178, 170, 189, 0.08);
+  color: $text;
   cursor: pointer;
   text-align: left;
 
-  &.is-selected { border-color: #8b8ff0; background: rgba(139, 143, 240, 0.18); }
+  &.is-selected { border-color: $accent-hi; background: rgba(155, 122, 232, 0.18); }
 
   img, .film-match-noimg {
     width: 100%;
@@ -1318,8 +1312,8 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(143, 147, 197, 0.12);
-    color: #8f93c5;
+    background: rgba(178, 170, 189, 0.12);
+    color: $text-mid;
   }
 }
 
@@ -1334,15 +1328,15 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
 
 .film-match-year {
   font-size: 0.68rem;
-  color: #8f93c5;
+  color: $text-mid;
 }
 
 .film-match-check {
   position: absolute;
   top: 6px;
   right: 6px;
-  background: #8b8ff0;
-  color: #fff;
+  background: $accent-hi;
+  color: $accent-ink;
   border-radius: 50%;
   padding: 3px;
   font-size: 0.6rem;
@@ -1374,10 +1368,18 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
     cursor: pointer;
     .pi { font-size: 0.75rem; }
     &:hover { color: $text-hi; }
-    &.is-on { background: rgba($accent, 0.16); color: #b4b6ff; box-shadow: inset 0 0 0 1px rgba($accent, 0.45); }
+    &.is-on { background: rgba($accent, 0.16); color: $accent-hi; box-shadow: inset 0 0 0 1px rgba($accent, 0.45); }
   }
 }
 @media (max-width: 760px) {
   .page-header-inner { flex-wrap: wrap; }
   .col-switch { margin-left: 0; width: 100%; button { flex: 1; justify-content: center; } }
+}
+
+
+// Phones: comfortable touch targets for row and header actions
+@media (max-width: 760px) {
+  .icon-btn, .header-icon-btn { min-width: 44px; min-height: 44px; }
+  .price-link { min-height: 44px; }
+  .col-switch button { min-height: 44px; }
 }

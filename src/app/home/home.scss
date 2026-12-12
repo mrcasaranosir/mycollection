@@ -1,18 +1,9 @@
-// Home — same amethyst tokens as the collection pages.
-$bg:         #07070f;
-$surface:    #0c0c18;
-$raised:     #10101e;
-$raised-2:   #15152a;
-$border:     #191928;
-$border-mid: #22223a;
-$text-hi:    #eeeef8;
-$text:       #c9cae0;
-$text-mid:   #7a7b9a;
-$text-lo:    #4a4b66;
-$accent:     #6366f1;
-$accent-2:   #9b59f5;
-$accent-text:#b4b6ff;
-$star:       #f2b441;
+// Home — shared amethyst tokens.
+@use '../../styles/tokens' as *;
+$border-mid:  $border-strong;
+$accent-2:    $accent-hi;
+$accent-text: $accent-hi;
+$star:        $accent-hi;
 
 :host { display: block; min-height: 100vh; background: $bg; color: $text; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 
@@ -82,7 +73,7 @@ $star:       #f2b441;
   color: inherit;
   text-decoration: none;
   transition: border-color 0.15s, background 0.15s;
-  &:hover { border-color: #2e2e50; background: $raised; .hm-film__chev { color: $accent-text; } }
+  &:hover { border-color: $border-strong; background: $raised; .hm-film__chev { color: $accent-text; } }
   &:focus-visible { outline: 2px solid $accent; outline-offset: 2px; }
 
   &__poster {
@@ -108,14 +99,14 @@ $star:       #f2b441;
 .hm-badge {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 1px 8px; border-radius: 999px;
-  background: rgba($accent-2, 0.14); color: #c9a6ff; font-size: 0.7rem; font-weight: 700;
+  background: rgba($accent-2, 0.14); color: $accent-hi; font-size: 0.7rem; font-weight: 700;
   .pi { font-size: 0.6rem; }
 }
 
 .hm-today {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
   margin: 16px 0 0; color: $text-mid; font-size: 0.86rem;
-  .pi { color: #4ade80; margin-right: 4px; }
+  .pi { color: $accent-hi; margin-right: 4px; }
   a { color: $accent-text; text-decoration: none; &:hover { text-decoration: underline; } }
 }
 
@@ -147,9 +138,9 @@ $star:       #f2b441;
 .hm-bar {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px;
   &__count { color: $text-mid; font-size: 0.62rem; font-variant-numeric: tabular-nums; min-height: 0.8em; }
-  &__fill { width: 100%; max-width: 18px; min-height: 0; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #8b8ff0, $accent); opacity: 0.75; }
+  &__fill { width: 100%; max-width: 18px; min-height: 0; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, $accent-hi, $accent); opacity: 0.75; }
   &__label { color: $text-lo; font-size: 0.66rem; font-weight: 700; }
-  &.is-current { .hm-bar__fill { opacity: 1; background: linear-gradient(180deg, #c4a0ff, $accent-2); } .hm-bar__label, .hm-bar__count { color: $text-hi; } }
+  &.is-current { .hm-bar__fill { opacity: 1; background: linear-gradient(180deg, $accent-hi, $accent-2); } .hm-bar__label, .hm-bar__count { color: $text-hi; } }
   &.is-future .hm-bar__label { opacity: 0.5; }
 }
 
@@ -159,8 +150,8 @@ $star:       #f2b441;
   padding: 9px 12px; border-radius: 8px; border: 1px solid $border-mid; background: $raised;
   color: $text; text-decoration: none; font-size: 0.86rem; font-weight: 600;
   .pi { font-size: 0.8rem; }
-  &:hover { border-color: #2e2e50; color: $text-hi; }
-  &--primary { background: $accent; border-color: $accent; color: #fff; &:hover { background: #5558e6; color: #fff; } }
+  &:hover { border-color: $border-strong; color: $text-hi; }
+  &--primary { background: $accent; border-color: $accent; color: $accent-ink; &:hover { background: $accent-hi; color: $accent-ink; } }
 }
 
 @media (max-width: 860px) {

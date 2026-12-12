@@ -1,14 +1,7 @@
-// Shared site navigation — same tokens as the collection pages.
-$bg:         #07070f;
-$raised:     #10101e;
-$raised-2:   #15152a;
-$border:     #191928;
-$border-mid: #22223a;
-$text-hi:    #eeeef8;
-$text:       #c9cae0;
-$text-mid:   #7a7b9a;
-$accent:     #6366f1;
-$accent-text:#b4b6ff;
+// Shared site navigation — amethyst tokens.
+@use '../../styles/tokens' as *;
+$border-mid:  $border-strong;
+$accent-text: $accent-hi;
 
 :host { display: contents; }
 
@@ -91,8 +84,8 @@ $accent-text:#b4b6ff;
   z-index: 2;
   min-width: 220px;
   padding: 6px;
-  background: #16162b;
-  border: 1px solid #2e2e50;
+  background: $raised;
+  border: 1px solid $border-strong;
   border-radius: 10px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
@@ -117,7 +110,7 @@ $accent-text:#b4b6ff;
   border: 0;
   border-radius: 6px;
   background: none;
-  color: #f87171;
+  color: $danger;
   font: inherit;
   font-size: 0.86rem;
   cursor: pointer;
@@ -141,7 +134,7 @@ $accent-text:#b4b6ff;
     bottom: 0;
     z-index: 60;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-    background: rgba(#0a0a16, 0.96);
+    background: rgba($surface, 0.96);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-top: 1px solid $border-mid;
