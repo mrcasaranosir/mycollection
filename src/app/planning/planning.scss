@@ -1336,3 +1336,19 @@ textarea.pl-input { resize: vertical; width: 100%; }
   .pl-ycard__poster { max-width: 64px; }
   .pl-ycard__open { flex-direction: row; }
 }
+
+.pl-suggest__peek { align-self: flex-start; margin-top: 4px; font-size: 0.78rem; }
+.pl-suggest__dates {
+  list-style: none;
+  margin: 6px 0 2px;
+  padding: 6px 8px;
+  border-radius: $radius-sm;
+  background: $raised;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 2px 14px;
+  max-height: 240px;
+  overflow-y: auto;
+  li { display: flex; gap: 8px; align-items: baseline; font-size: 0.8rem; color: $text; min-width: 0; span:last-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pi { color: $accent-hi; font-size: 0.7rem; } }
+}
+.pl-suggest__day { flex: none; width: 86px; color: $text-mid; font-variant-numeric: tabular-nums; }

@@ -91,12 +91,12 @@ import { groupMenuItems } from './plan-list';
             </div>
 
             @if (open().has(c.group.id)) {
-              <ol class="pl-plan__films" cdkDropList [cdkDropListData]="c.films" [cdkDropListDisabled]="ui.selecting()" (cdkDropListDropped)="reorder($event, c.group)">
+              <ol class="pl-plan__films" cdkDropList [cdkDropListData]="c.films" [cdkDropListDisabled]="ui.selecting() || ui.touch" (cdkDropListDropped)="reorder($event, c.group)">
                 @for (e of c.films; track e.id; let i = $index) {
-                  <li class="pl-drag-row pl-plan__film" cdkDrag [cdkDragData]="e" [cdkDragDisabled]="ui.selecting()">
+                  <li class="pl-drag-row pl-plan__film" cdkDrag [cdkDragData]="e" [cdkDragDisabled]="ui.selecting() || ui.touch">
                     <div class="pl-drag-placeholder" *cdkDragPlaceholder></div>
                     <span class="pl-plan__n">{{ i + 1 }}</span>
-                    <pl-entry-row [entry]="e" [draggable]="!ui.selecting()" [showPoster]="true" />
+                    <pl-entry-row [entry]="e" [draggable]="!ui.selecting() && !ui.touch" [showPoster]="true" />
                     @if (e.month !== c.group.homeMonth) { <span class="pl-chip pl-chip--muted pl-plan__month">{{ monthShort(e.month) }}</span> }
                   </li>
                 } @empty {

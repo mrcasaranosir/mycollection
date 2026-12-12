@@ -59,10 +59,10 @@ function monthOfList(id: string): number | null {
       </div>
     </div>
 
-    @if (!canDrag() && ui.sort() === 'manual' && !ui.selecting()) {
+    @if (!ui.touch && !canDrag() && ui.sort() === 'manual' && !ui.selecting()) {
       <p class="pl-hint"><i class="pi pi-info-circle"></i>Clear the search and filters to drag films around.</p>
     }
-    @if (ui.sort() !== 'manual') {
+    @if (!ui.touch && ui.sort() !== 'manual') {
       <p class="pl-hint"><i class="pi pi-info-circle"></i>Sorted view — switch back to Manual order to drag films around.</p>
     }
 
@@ -173,7 +173,7 @@ export class PlanListComponent {
   public readonly ui = inject(PlanUi);
   private readonly menu = inject(PlanMenu);
 
-  public readonly canDrag = computed(() => this.ui.sort() === 'manual' && !this.ui.filtersActive() && !this.ui.selecting());
+  public readonly canDrag = computed(() => !this.ui.touch && this.ui.sort() === 'manual' && !this.ui.filtersActive() && !this.ui.selecting());
 
   public readonly blocks = computed<MonthBlock[]>(() => {
     const entries = this.store.entries();

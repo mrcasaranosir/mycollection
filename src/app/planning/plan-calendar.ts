@@ -77,7 +77,7 @@ interface Day {
               }
               <div class="pl-day__list" cdkDropList [id]="'d-' + d.iso" [cdkDropListData]="d" [cdkDropListDisabled]="!d.inMonth" (cdkDropListDropped)="dropOnDay($event)">
                 @for (e of d.entries; track e.id; let i = $index) {
-                  <div class="pl-cal-film" [class.is-hidden]="i >= 2 && expanded() !== d.iso" [class.is-solo]="d.entries.length === 1" cdkDrag [cdkDragData]="e" [class.is-cinema]="e.viewingType === 'cinema'" [class.is-done]="e.status !== 'planned'"
+                  <div class="pl-cal-film" [class.is-hidden]="i >= 2 && expanded() !== d.iso" [class.is-solo]="d.entries.length === 1" cdkDrag [cdkDragData]="e" [cdkDragDisabled]="ui.touch" [class.is-cinema]="e.viewingType === 'cinema'" [class.is-done]="e.status !== 'planned'"
                        (click)="$event.stopPropagation(); ui.entryOpen.set(e.id)" [attr.title]="e.title + (e.viewingType === 'cinema' ? ' (cinema)' : '')">
                     <div class="pl-drag-placeholder pl-drag-placeholder--tile" *cdkDragPlaceholder></div>
                     @if (poster(e); as src) { <img [src]="src" alt="" loading="lazy" draggable="false" /> } @else { <span class="pl-cal-film__noimg"><i class="pi pi-video"></i></span> }
@@ -110,7 +110,7 @@ interface Day {
               }
               <div class="pl-agenda__list" cdkDropList [id]="'a-' + d.iso" [cdkDropListData]="d" (cdkDropListDropped)="dropOnDay($event)">
                 @for (e of d.entries; track e.id) {
-                  <div class="pl-agenda__film" cdkDrag [cdkDragData]="e" [class.is-done]="e.status !== 'planned'" [class.is-cinema]="e.viewingType === 'cinema'">
+                  <div class="pl-agenda__film" cdkDrag [cdkDragData]="e" [cdkDragDisabled]="ui.touch" [class.is-done]="e.status !== 'planned'" [class.is-cinema]="e.viewingType === 'cinema'">
                     <div class="pl-drag-placeholder" *cdkDragPlaceholder></div>
                     @if (poster(e); as src) { <img [src]="src" alt="" loading="lazy" draggable="false" /> } @else { <span class="pl-cal-film__noimg"><i class="pi pi-video"></i></span> }
                     <button type="button" class="pl-agenda__main" (click)="ui.entryOpen.set(e.id)">
@@ -140,15 +140,15 @@ interface Day {
       <section class="pl-tray" [attr.aria-label]="'Unscheduled in ' + monthTitle()">
         <header class="pl-tray__head">
           <h3>Unscheduled this month <span class="pl-count">{{ unscheduled().length }}</span></h3>
-          <span class="pl-muted">{{ mode() === 'grid' ? 'Drag a film onto a day to schedule it. Drag it back here to clear the date.' : 'Tap “Schedule” to pick a day.' }}</span>
+          <span class="pl-muted">{{ ui.touch ? 'Tap “Schedule” to pick a day, or tap a film for its details.' : mode() === 'grid' ? 'Drag a film onto a day to schedule it. Drag it back here to clear the date.' : 'Use “Schedule” to pick a day, or drag a film onto a day.' }}</span>
         </header>
         <div class="pl-tray__list" cdkDropList id="tray" [cdkDropListData]="null" cdkDropListOrientation="mixed" (cdkDropListDropped)="dropOnTray($event)">
           @for (e of unscheduled(); track e.id) {
-            <div class="pl-tray__film" cdkDrag [cdkDragData]="e" [class.is-done]="e.status !== 'planned'" [class.is-cinema]="e.viewingType === 'cinema'">
+            <div class="pl-tray__film" cdkDrag [cdkDragData]="e" [cdkDragDisabled]="ui.touch" [class.is-done]="e.status !== 'planned'" [class.is-cinema]="e.viewingType === 'cinema'">
               <div class="pl-drag-placeholder pl-drag-placeholder--tile" *cdkDragPlaceholder></div>
               @if (poster(e); as src) { <img [src]="src" alt="" loading="lazy" draggable="false" /> } @else { <span class="pl-cal-film__noimg"><i class="pi pi-video"></i></span> }
               <button type="button" class="pl-tray__title" (click)="ui.entryOpen.set(e.id)">{{ e.title }}</button>
-              @if (mode() === 'agenda') {
+              @if (mode() === 'agenda' || ui.touch) {
                 <label class="pl-tray__date">
                   <span class="pl-sr">Schedule {{ e.title }}</span>
                   <input type="date" [min]="monthStart()" [max]="monthEnd()" (change)="schedule(e, $any($event.target).value)" />

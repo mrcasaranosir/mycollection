@@ -45,7 +45,18 @@ export class PlanUi {
   /** Text to start the theme editor with (e.g. from a suggestion); null = the saved theme. */
   public readonly themeDraft = signal<string | null>(null);
   /** Month shown by the calendar (1-12). */
-  public readonly calMonth = signal<number>(Number(localStorage.getItem('plan.calMonth')) || new Date().getMonth() + 1);
+  /** Touch screens (phones, tablets): no drag-and-drop, so tapping and scrolling never move anything. */
+  public readonly touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+  /** Month shown by the monthly planner, remembered separately for each planning year. */
+  private readonly calMonths = signal<Record<string, number>>(JSON.parse(localStorage.getItem('plan.calMonths') || '{}'));
+  public readonly calMonth = computed(() => {
+    const year = this.store.year();
+    const saved = this.calMonths()[String(year)];
+    if (saved >= 1 && saved <= 12) return saved;
+    const now = new Date();
+    // This year: the current month. Any other year: January.
+    return year === now.getFullYear() ? now.getMonth() + 1 : 1;
+  });
   public readonly calMode = signal<'grid' | 'agenda'>((localStorage.getItem('plan.calMode') as 'grid' | 'agenda') || 'grid');
 
   public readonly search = signal('');
@@ -92,8 +103,9 @@ export class PlanUi {
   }
 
   public setCalMonth(m: number) {
-    this.calMonth.set(m);
-    localStorage.setItem('plan.calMonth', String(m));
+    this.calMonths.update(map => ({ ...map, [String(this.store.year())]: m }));
+    localStorage.setItem('plan.calMonths', JSON.stringify(this.calMonths()));
+    localStorage.removeItem('plan.calMonth');
   }
 
   public setCalMode(mode: 'grid' | 'agenda') {
