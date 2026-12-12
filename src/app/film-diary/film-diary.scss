@@ -33,8 +33,8 @@ $sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-seri
 // ── Sidebar ──────────────────────────────────────────────
 .fd-side {
   position: sticky;
-  top: 0;
-  height: 100vh;
+  top: 56px;
+  height: calc(100vh - 56px);
   display: flex;
   flex-direction: column;
   gap: 28px;
@@ -874,10 +874,10 @@ $sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-seri
 
 // ── Phones and small tablets ─────────────────────────────
 @media (max-width: 900px) {
-  .fd { grid-template-columns: 1fr; }
+  .fd { grid-template-columns: 1fr; min-height: 0; }
   .fd-side {
     position: sticky;
-    top: 0;
+    top: 56px;
     z-index: 20;
     height: auto;
     flex-direction: row;
@@ -953,4 +953,10 @@ $sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-seri
   .fd-bars__val { font-size: 0.66rem; }
   .fd-tile { padding: 12px 14px; gap: 10px; > i { font-size: 1.2rem; } }
   .fd-tile__num { font-size: 1.4rem; }
+}
+
+@media (max-width: 760px) {
+  .fd-side { top: 50px; }
+  .fd-fab { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .fd-main { padding-bottom: 40px; }
 }

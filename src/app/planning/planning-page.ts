@@ -1,4 +1,5 @@
 import { Component, HostListener, ViewEncapsulation, computed, inject, signal } from '@angular/core';
+import { SiteNavComponent } from '../site-nav/site-nav';
 import { Router } from '@angular/router';
 import { PlanView, formatDate, progressOf } from './plan-model';
 import { PlanStore } from './plan-store.service';
@@ -18,24 +19,19 @@ import {
   standalone: true,
   encapsulation: ViewEncapsulation.None,
   styleUrl: './planning.scss',
-  imports: [
+  imports: [SiteNavComponent, 
     PlanListComponent, PlanOverviewComponent, PlanCalendarComponent, PlanPlansComponent, PlanProgressComponent, PlanMenuHostComponent,
     PlanAddDialogComponent, PlanEntryDialogComponent, PlanGroupDialogComponent, PlanMoveDialogComponent,
     PlanScheduleDialogComponent, PlanDuplicateDialogComponent, PlanConfirmDialogComponent,
   ],
   template: `
+    <app-site-nav />
     <div class="pl">
-      <nav class="pl-topnav" aria-label="Site">
-        <button type="button" class="pl-navchip" (click)="go('/bluray')"><i class="pi pi-video"></i><span>Blu-rays</span></button>
-        <button type="button" class="pl-navchip" (click)="go('/diary')"><i class="pi pi-book"></i><span>Film Diary</span></button>
-        <span class="pl-navchip is-active"><i class="pi pi-calendar"></i><span>Planning</span></span>
-        <button type="button" class="pl-navchip" (click)="go('/lists')"><i class="pi pi-list"></i><span>Lists</span></button>
-        @if (store.saving() > 0) { <span class="pl-saving"><i class="pi pi-spin pi-spinner"></i>Saving…</span> }
-      </nav>
 
       <header class="pl-head">
         <div class="pl-head__title">
           <h1>Planning</h1>
+          @if (store.saving() > 0) { <span class="pl-saving"><i class="pi pi-spin pi-spinner"></i>Saving…</span> }
           <div class="pl-year" role="group" aria-label="Year">
             <button type="button" class="pl-icon-btn" (click)="store.setYear(store.year() - 1)" aria-label="Previous year"><i class="pi pi-chevron-left"></i></button>
             <select class="pl-select pl-select--year" [value]="store.year()" (change)="store.setYear(+$any($event.target).value)" aria-label="Planning year">

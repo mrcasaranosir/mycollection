@@ -1,44 +1,7 @@
+<app-site-nav />
 <div class="col-view" (click)="closeColorPicker()">
   <p-menu #itemMenu [model]="movieMenuItems" [popup]="true" styleClass="movie-menu"></p-menu>
   <p-confirmpopup></p-confirmpopup>
-
-  <!-- Tab navigation -->
-  <nav class="tab-nav" aria-label="Collection selector">
-    <div class="tab-nav-end">
-      <button class="nav-chip" (click)="openDiary()">
-        <i class="pi pi-book"></i>
-        <span>Film Diary</span>
-      </button>
-      <button class="nav-chip" (click)="openPlanning()">
-        <i class="pi pi-calendar"></i>
-        <span>Planning</span>
-      </button>
-      <button class="nav-chip" (click)="openLists()">
-        <i class="pi pi-list"></i>
-        <span>Lists</span>
-      </button>
-      <button *ngIf="!isReadOnly" class="nav-chip" [class.is-active]="isWishlist" (click)="toggleWishlist()">
-        <i class="pi" [ngClass]="isWishlist ? 'pi-list' : 'pi-heart'"></i>
-        <span>{{ isWishlist ? 'Collection' : 'Wishlist' }}</span>
-      </button>
-
-      <!-- Account -->
-      <div class="account-wrap" *ngIf="!isReadOnly">
-        <button class="nav-chip account-btn" [class.is-open]="accountMenuOpen" (click)="toggleAccountMenu()" title="Account">
-          <i class="pi pi-user"></i>
-        </button>
-        <div class="account-backdrop" *ngIf="accountMenuOpen" (click)="closeAccountMenu()"></div>
-        <section class="account-menu" *ngIf="accountMenuOpen">
-          <div class="account-identity" *ngIf="userDisplay$ | async as display">
-            <span class="account-label">Signed in</span>
-            <span class="account-value">{{ display }}</span>
-            <span class="account-role" *ngIf="primaryRole$ | async as role">{{ role }}</span>
-          </div>
-          <button class="account-item account-item--danger" (click)="logOut()"><i class="pi pi-sign-out"></i>Log out</button>
-        </section>
-      </div>
-    </div>
-  </nav>
 
   <!-- Page header -->
   <header class="page-header">
@@ -59,6 +22,14 @@
           </button>
         </div>
         <span class="page-count">{{ viewTotal }} {{ itemLabel }}s<span *ngIf="isReadOnly"> &middot; read only</span></span>
+      </div>
+      <div class="col-switch" role="tablist" aria-label="Collection or wishlist" *ngIf="!isReadOnly">
+        <button type="button" role="tab" [attr.aria-selected]="!isWishlist" [class.is-on]="!isWishlist" (click)="isWishlist && toggleWishlist()">
+          <i class="pi pi-video"></i><span>Collection</span>
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="isWishlist" [class.is-on]="isWishlist" (click)="!isWishlist && toggleWishlist()">
+          <i class="pi pi-heart"></i><span>Wishlist</span>
+        </button>
       </div>
     </div>
   </header>

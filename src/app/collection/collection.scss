@@ -1347,3 +1347,37 @@ $plat-glow:   rgba(139, 92, 246, 0.2);
   padding: 3px;
   font-size: 0.6rem;
 }
+
+
+// Collection / Wishlist switcher (under the shared site navigation)
+.col-switch {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: $surface;
+  border: 1px solid $border-mid;
+  border-radius: 9px;
+  flex-shrink: 0;
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: $text-mid;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    .pi { font-size: 0.75rem; }
+    &:hover { color: $text-hi; }
+    &.is-on { background: rgba($accent, 0.16); color: #b4b6ff; box-shadow: inset 0 0 0 1px rgba($accent, 0.45); }
+  }
+}
+@media (max-width: 760px) {
+  .page-header-inner { flex-wrap: wrap; }
+  .col-switch { margin-left: 0; width: 100%; button { flex: 1; justify-content: center; } }
+}

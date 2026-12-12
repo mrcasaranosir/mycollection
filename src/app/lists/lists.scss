@@ -23,7 +23,7 @@ $warn:       #e0a040;
 
 .lb-sticky {
   position: sticky;
-  top: 53px;
+  top: 56px;
   z-index: 30;
   background: rgba($bg, 0.94);
   backdrop-filter: blur(12px);
@@ -112,7 +112,7 @@ $warn:       #e0a040;
 .lb-dupe { display: flex; gap: 6px; align-items: center; color: $warn; font-size: 0.82rem; }
 
 @media (max-width: 760px) {
-  .lb-sticky { top: 49px; }
+  .lb-sticky { top: 50px; }
   .lb-item__link > .pi { opacity: 1; }
   .lb-item .pl-icon-btn { opacity: 1; }
 }

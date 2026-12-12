@@ -1,7 +1,121 @@
-<div class="home-loading">
-  <div class="home-loading__card">
-    <p class="home-loading__eyebrow">Loading</p>
-    <h1>Opening your collection</h1>
-    <p>Taking you to the first collection enabled in your settings.</p>
+<app-site-nav />
+
+<div class="hm">
+  <header class="hm-head">
+    <p class="hm-date">{{ dateLabel }}</p>
+    <h1>{{ greeting }}, Dom</h1>
+  </header>
+
+  <div class="hm-layout">
+    <section class="hm-otd" aria-labelledby="hm-otd-title">
+      <div class="hm-section-head">
+        <h2 id="hm-otd-title">On this day</h2>
+        <span class="hm-muted">{{ dayLabel }} in past years</span>
+      </div>
+
+      @if (store.error()) {
+        <div class="hm-note hm-note--error">Your Film Diary couldn’t be loaded just now. Try refreshing the page.</div>
+      } @else if (!store.loaded()) {
+        <div class="hm-note"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Looking back through your diary…</div>
+      } @else if (!onThisDay().length) {
+        <div class="hm-empty">
+          <i class="pi pi-moon" aria-hidden="true"></i>
+          <p>No films logged on {{ dayLabel }} in previous years.</p>
+          <p class="hm-muted">A quiet date in your diary — anything you log today will show up here next year.</p>
+        </div>
+      } @else {
+        @for (g of onThisDayByYear(); track g.year) {
+          <div class="hm-year">
+            <h3 class="hm-year__head">{{ g.year }} <span>{{ g.yearsAgo === 1 ? '1 year ago' : g.yearsAgo + ' years ago' }}</span></h3>
+            <ul class="hm-films">
+              @for (item of g.items; track item.film.id) {
+                <li>
+                  <a class="hm-film" [routerLink]="['/diary/film', item.film.id]" [attr.aria-label]="item.film.name + ', watched ' + g.year + ', ' + fmtRating(item.film.rating)">
+                    <span class="hm-film__poster">
+                      @if (poster(item.film.posterPath); as src) { <img [src]="src" alt="" loading="lazy" /> } @else { <i class="pi pi-video" aria-hidden="true"></i> }
+                    </span>
+                    <span class="hm-film__body">
+                      <span class="hm-film__title">{{ item.film.name }}</span>
+                      <span class="hm-film__meta">
+                        @if (item.film.year) { <span>{{ item.film.year }}</span> }
+                        @if (item.film.director) { <span>{{ item.film.director }}</span> }
+                      </span>
+                      <span class="hm-film__foot">
+                        @if (item.film.rating !== null) {
+                          <span class="hm-stars" aria-hidden="true">
+                            @for (s of item.stars; track $index) {
+                              <i class="pi" [class.pi-star-fill]="s !== 'empty'" [class.pi-star]="s === 'empty'" [class.is-half]="s === 'half'"></i>
+                            }
+                          </span>
+                        } @else {
+                          <span class="hm-muted">No rating</span>
+                        }
+                        @if (item.film.rewatch) { <span class="hm-badge"><i class="pi pi-replay" aria-hidden="true"></i>Rewatch</span> }
+                      </span>
+                    </span>
+                    <i class="pi pi-chevron-right hm-film__chev" aria-hidden="true"></i>
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      }
+
+      @if (loggedToday().length) {
+        <p class="hm-today"><i class="pi pi-check-circle" aria-hidden="true"></i>
+          Today you’ve logged
+          @for (f of loggedToday(); track f.id; let last = $last) {
+            <a [routerLink]="['/diary/film', f.id]">{{ f.name }}</a>@if (!last) {, }
+          }.
+        </p>
+      }
+    </section>
+
+    <aside class="hm-stats" aria-labelledby="hm-stats-title">
+      <div class="hm-section-head">
+        <h2 id="hm-stats-title">{{ thisYear }} so far</h2>
+        <a class="hm-link" routerLink="/diary/stats">Full stats <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+      </div>
+
+      @if (store.loaded()) {
+        <dl class="hm-tiles">
+          <div class="hm-tile hm-tile--main">
+            <dt>Films watched</dt>
+            <dd>{{ watchedThisYear() }}</dd>
+            <span class="hm-tile__note">{{ hours() }} hours@if (lastYearToDate()) { · {{ lastYearToDate() }} by this date in {{ thisYear - 1 }}}</span>
+          </div>
+          <div class="hm-tile">
+            <dt>Average rating</dt>
+            <dd>@if (averageRating() !== null) { {{ averageRating()!.toFixed(2) }}<small>/5</small> } @else { – }</dd>
+          </div>
+          <div class="hm-tile">
+            <dt>Rewatches</dt>
+            <dd>{{ rewatches() }}</dd>
+            <span class="hm-tile__note">{{ firstWatches() }} first watches</span>
+          </div>
+        </dl>
+
+        <figure class="hm-chart">
+          <figcaption>Films per month @if (busiestMonth(); as b) { <span class="hm-muted">· busiest: {{ b.label }} ({{ b.count }})</span> }</figcaption>
+          <div class="hm-bars" role="img" [attr.aria-label]="chartLabel()">
+            @for (m of months(); track m.label) {
+              <div class="hm-bar" [class.is-current]="m.current" [class.is-future]="m.future" [attr.title]="m.future ? m.label : m.label + ': ' + m.count + (m.count === 1 ? ' film' : ' films')">
+                <span class="hm-bar__count">{{ m.future || !m.count ? '' : m.count }}</span>
+                <span class="hm-bar__fill" [style.height.%]="m.future ? 0 : Math.max(m.pct, m.count ? 4 : 0)"></span>
+                <span class="hm-bar__label">{{ m.label.charAt(0) }}</span>
+              </div>
+            }
+          </div>
+        </figure>
+      } @else {
+        <div class="hm-note"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Loading…</div>
+      }
+
+      <div class="hm-actions">
+        <a class="hm-btn hm-btn--primary" routerLink="/diary"><i class="pi pi-book" aria-hidden="true"></i>Film Diary</a>
+        <a class="hm-btn" routerLink="/diary/stats"><i class="pi pi-chart-bar" aria-hidden="true"></i>Stats</a>
+      </div>
+    </aside>
   </div>
 </div>

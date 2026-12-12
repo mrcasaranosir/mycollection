@@ -1,3 +1,4 @@
+import { SiteNavComponent } from '../site-nav/site-nav';
 import { Component, OnInit, inject, signal, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -24,7 +25,7 @@ type TagSummary = { tag: string; count: number; color: TagColor | null };
 @Component({
   selector: 'app-collection',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, ConfirmPopupModule, MenuModule],
+  imports: [CommonModule, FormsModule, ButtonModule, ConfirmPopupModule, MenuModule, SiteNavComponent],
   templateUrl: './collection.html',
   styleUrl: './collection.scss'
 })

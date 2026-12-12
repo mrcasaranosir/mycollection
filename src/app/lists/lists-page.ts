@@ -1,5 +1,6 @@
 import { Component, HostListener, ViewEncapsulation, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { SiteNavComponent } from '../site-nav/site-nav';
 import { Router } from '@angular/router';
 import { SupabaseService } from '../supabase.service';
 import { PlanMenu, PlanMenuHostComponent } from '../planning/plan-shared';
@@ -20,21 +21,16 @@ const UNTAGGED = 'Untagged';
   selector: 'lb-lists-page',
   standalone: true,
   encapsulation: ViewEncapsulation.None,
-  imports: [FormsModule, PlanMenuHostComponent],
+  imports: [SiteNavComponent, FormsModule, PlanMenuHostComponent],
   styleUrls: ['../planning/planning.scss', './lists.scss'],
   template: `
+    <app-site-nav />
     <div class="pl lb">
-      <nav class="pl-topnav" aria-label="Site">
-        <button type="button" class="pl-navchip" (click)="go('/bluray')"><i class="pi pi-video"></i><span>Blu-rays</span></button>
-        <button type="button" class="pl-navchip" (click)="go('/diary')"><i class="pi pi-book"></i><span>Film Diary</span></button>
-        <button type="button" class="pl-navchip" (click)="go('/planning')"><i class="pi pi-calendar"></i><span>Planning</span></button>
-        <span class="pl-navchip is-active"><i class="pi pi-list"></i><span>Lists</span></span>
-        @if (saving()) { <span class="pl-saving"><i class="pi pi-spin pi-spinner"></i>Saving…</span> }
-      </nav>
 
       <header class="pl-head">
         <div class="pl-head__title">
           <h1>Letterboxd Lists</h1>
+          @if (saving()) { <span class="pl-saving"><i class="pi pi-spin pi-spinner"></i>Saving…</span> }
           <span class="pl-spacer"></span>
           <button type="button" class="pl-btn pl-btn--primary" (click)="openNew()"><i class="pi pi-plus"></i><span>Add list</span></button>
         </div>

@@ -77,7 +77,7 @@ $radius-sm:   7px;
   &.is-active { background: $accent-soft; border-color: rgba($accent, 0.45); color: $accent-text; cursor: default; }
 }
 
-.pl-saving { margin-left: auto; color: $text-mid; font-size: 0.78rem; display: inline-flex; gap: 6px; align-items: center; }
+.pl-saving { margin-left: 4px; color: $text-mid; font-size: 0.78rem; display: inline-flex; gap: 6px; align-items: center; }
 
 // ── Header ──────────────────────────────────────────────────
 .pl-head { padding: 28px 0 8px; display: flex; flex-direction: column; gap: 14px; }
@@ -1113,7 +1113,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
 
 // ── Small screens ──────────────────────────────────────────
 @media (max-width: 760px) {
-  .pl { padding: 0 12px 140px; }
+  .pl { padding: 0 12px 40px; }
   .pl-topnav { margin: 0 -12px; padding: 12px; }
   .pl-head { padding-top: 18px; }
   .pl-head__title h1 { font-size: 1.6rem; }
@@ -1138,6 +1138,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   .pl-month-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pl-modal { top: auto; bottom: 0; left: 0; right: 0; transform: none; width: 100%; max-height: 92dvh; border-radius: 16px 16px 0 0; &--wide, &--narrow { width: 100%; } }
   .pl-modal__foot { flex-wrap: wrap; }
-  .pl-bulk { bottom: 70px; }
+  .pl-bulk { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .pl-toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .pl-tray__film { max-width: 100%; flex: 1 1 100%; }
 }
