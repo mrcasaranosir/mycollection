@@ -24,6 +24,7 @@ import { DiaryEditorComponent } from './diary-editor';
         </nav>
         <div class="fd-side__foot">
           <button class="fd-btn fd-btn--primary fd-side__add" (click)="store.openNew()"><i class="pi pi-plus"></i><span>Log a film</span></button>
+          <button class="fd-link-btn" (click)="goTo('/planning')"><i class="pi pi-calendar"></i><span>Planning</span></button>
           <button class="fd-link-btn" (click)="backToBlurays()"><i class="pi pi-arrow-left"></i><span>Blu-ray collection</span></button>
         </div>
       </aside>
@@ -45,6 +46,10 @@ export class DiaryShellComponent {
 
   constructor() {
     void this.store.ensureLoaded();
+  }
+
+  public goTo(path: string) {
+    void this.router.navigate([path]);
   }
 
   public backToBlurays() {

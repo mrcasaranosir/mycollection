@@ -46,6 +46,28 @@ interface RequestBody {
   searchYear?: string;
   posterTmdbId?: number;
   detailsTmdbId?: number;
+  releaseTmdbIds?: number[];
+  upcoming?: { from: string; to: string; kind?: 'theatrical' | 'physical'; page?: number };
+}
+
+type ReleaseStatus = 'confirmed' | 'provisional' | 'unknown';
+
+interface ReleaseDate {
+  date: string | null;
+  status: ReleaseStatus;
+  /** Where the date came from: 'uk' = TMDb's UK listing, 'primary' = TMDb's main (often US) date. */
+  source: 'uk' | 'primary' | null;
+}
+
+interface ReleaseInfo {
+  tmdbId: number;
+  title: string;
+  year: string | null;
+  posterPath: string | null;
+  /** TMDb production status, e.g. Released, Post Production, Planned. */
+  tmdbStatus: string | null;
+  theatrical: ReleaseDate;
+  physical: ReleaseDate;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,6 +94,20 @@ Deno.serve(async (request: Request) => {
 
     if (typeof body.detailsTmdbId === 'number') {
       return json(await fetchDetails(body.detailsTmdbId));
+    }
+
+    if (Array.isArray(body.releaseTmdbIds)) {
+      const ids = body.releaseTmdbIds.filter((id) => typeof id === 'number').slice(0, 25);
+      const infos: ReleaseInfo[] = [];
+      for (let i = 0; i < ids.length; i += 5) {
+        const chunk = await Promise.all(ids.slice(i, i + 5).map((id) => fetchReleaseInfo(id)));
+        for (const info of chunk) if (info) infos.push(info);
+      }
+      return json({ releases: infos });
+    }
+
+    if (body.upcoming && typeof body.upcoming.from === 'string' && typeof body.upcoming.to === 'string') {
+      return json(await fetchUpcoming(body.upcoming));
     }
 
     if (typeof body.searchTitle === 'string' && body.searchTitle.trim()) {
@@ -223,6 +259,78 @@ async function fetchPosterOptions(tmdbId: number): Promise<PosterOption[]> {
       voteAverage: p.vote_average ?? 0,
       language: p.iso_639_1 ?? null,
     }));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// UK release dates (theatrical and physical are always kept separate)
+// TMDb release types: 1 premiere, 2 limited cinema, 3 cinema, 4 digital, 5 physical, 6 TV
+// ─────────────────────────────────────────────────────────────────────────────
+async function fetchReleaseInfo(tmdbId: number): Promise<ReleaseInfo | null> {
+  try {
+    const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}`);
+    url.searchParams.set('api_key', TMDB_API_KEY);
+    url.searchParams.set('append_to_response', 'release_dates');
+    const res = await fetch(url.toString());
+    if (!res.ok) return null;
+    return toReleaseInfo(await res.json());
+  } catch {
+    return null;
+  }
+}
+
+function toReleaseInfo(data: any): ReleaseInfo {
+  const gb = (data.release_dates?.results ?? []).find((r: any) => r.iso_3166_1 === 'GB');
+  const gbDates = (types: number[]): string | null => {
+    const dates = (gb?.release_dates ?? [])
+      .filter((d: any) => types.includes(d.type) && typeof d.release_date === 'string')
+      .map((d: any) => d.release_date.slice(0, 10))
+      .sort();
+    return dates[0] ?? null;
+  };
+  const settled = ['Released', 'Post Production'].includes(data.status);
+  const ukCinema = gbDates([3, 2]);
+  const primary = typeof data.release_date === 'string' && data.release_date ? data.release_date : null;
+  const theatrical: ReleaseDate = ukCinema
+    ? { date: ukCinema, status: settled ? 'confirmed' : 'provisional', source: 'uk' }
+    : primary
+      ? { date: primary, status: 'provisional', source: 'primary' }
+      : { date: null, status: 'unknown', source: null };
+  const ukDisc = gbDates([5]);
+  const physical: ReleaseDate = ukDisc
+    ? { date: ukDisc, status: 'confirmed', source: 'uk' }
+    : { date: null, status: 'unknown', source: null };
+  return {
+    tmdbId: data.id,
+    title: data.title,
+    year: primary ? primary.slice(0, 4) : null,
+    posterPath: data.poster_path ?? null,
+    tmdbStatus: data.status ?? null,
+    theatrical,
+    physical,
+  };
+}
+
+async function fetchUpcoming(q: { from: string; to: string; kind?: 'theatrical' | 'physical'; page?: number }) {
+  const kind = q.kind === 'physical' ? 'physical' : 'theatrical';
+  const url = new URL('https://api.themoviedb.org/3/discover/movie');
+  url.searchParams.set('api_key', TMDB_API_KEY);
+  url.searchParams.set('region', 'GB');
+  url.searchParams.set('release_date.gte', q.from);
+  url.searchParams.set('release_date.lte', q.to);
+  url.searchParams.set('with_release_type', kind === 'physical' ? '5' : '2|3');
+  url.searchParams.set('sort_by', 'popularity.desc');
+  url.searchParams.set('include_adult', 'false');
+  url.searchParams.set('page', String(Math.max(1, Math.min(20, q.page ?? 1))));
+  const res = await fetch(url.toString());
+  if (!res.ok) return { releases: [], totalPages: 0 };
+  const data = await res.json();
+  const ids: number[] = (data.results ?? []).slice(0, 20).map((r: any) => r.id);
+  const releases: ReleaseInfo[] = [];
+  for (let i = 0; i < ids.length; i += 5) {
+    const chunk = await Promise.all(ids.slice(i, i + 5).map((id) => fetchReleaseInfo(id)));
+    for (const info of chunk) if (info) releases.push(info);
+  }
+  return { releases, totalPages: Math.min(20, data.total_pages ?? 1) };
 }
 
 function json(body: unknown, status = 200): Response {

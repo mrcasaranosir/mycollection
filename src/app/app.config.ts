@@ -56,6 +56,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter([
       { path: '', pathMatch: 'full', component: HomeComponent, canActivate: collectionGuards },
 
+      { path: 'planning', loadComponent: () => import('./planning/planning-page').then(m => m.PlanningPageComponent), canActivate: collectionGuards, title: 'Planning' },
+
       { path: 'profile-setup', component: ProfileSetupComponent, canActivate: [SessionGuard, NoProfileGuard] },
 
       {
