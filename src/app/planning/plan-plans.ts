@@ -111,17 +111,17 @@ import { groupMenuItems } from './plan-list';
       <div class="pl-upcoming">
         <div class="pl-upcoming__filters">
           <select class="pl-select" [value]="upMonth()" (change)="upMonth.set(+$any($event.target).value); loadUpcoming()" aria-label="Month">
-            @for (m of months; track $index) { <option [value]="$index + 1">{{ m }}</option> }
+            @for (m of months; track $index) { <option [value]="$index + 1" [selected]="$index + 1 === upMonth()">{{ m }}</option> }
           </select>
           <select class="pl-select" [value]="upYear()" (change)="upYear.set(+$any($event.target).value); loadUpcoming()" aria-label="Year">
-            @for (y of upYears; track y) { <option [value]="y">{{ y }}</option> }
+            @for (y of upYears; track y) { <option [value]="y" [selected]="y === upYear()">{{ y }}</option> }
           </select>
           <div class="pl-seg" role="group" aria-label="Release type">
             <button type="button" [class.is-on]="upKind() === 'theatrical'" (click)="upKind.set('theatrical'); loadUpcoming()"><i class="pi pi-ticket"></i>In cinemas</button>
             <button type="button" [class.is-on]="upKind() === 'physical'" (click)="upKind.set('physical'); loadUpcoming()"><i class="pi pi-box"></i>On Blu-ray / DVD</button>
           </div>
         </div>
-        <p class="pl-hint">UK release dates from TMDb. <strong>Confirmed</strong> = TMDb lists a UK date for a finished film; <strong>provisional</strong> = the date may still move or isn’t UK-specific. Cinema and disc dates are always listed separately.</p>
+        <p class="pl-hint pl-hint--text">UK release dates from TMDb. <strong>Confirmed</strong> = TMDb lists a UK date for a finished film; <strong>provisional</strong> = the date may still move or isn’t UK-specific. Cinema and disc dates are always listed separately.</p>
 
         @if (upLoading() && !upResults().length) { <div class="pl-loading"><i class="pi pi-spin pi-spinner"></i>Loading releases…</div> }
         @if (upError()) {

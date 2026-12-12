@@ -26,10 +26,10 @@ interface Day {
       <div class="pl-cal-nav">
         <button type="button" class="pl-icon-btn" (click)="step(-1)" aria-label="Previous month"><i class="pi pi-chevron-left"></i></button>
         <select class="pl-select pl-select--title" [value]="ui.calMonth()" (change)="ui.setCalMonth(+$any($event.target).value)" aria-label="Month">
-          @for (m of months; track $index) { <option [value]="$index + 1">{{ m }}</option> }
+          @for (m of months; track $index) { <option [value]="$index + 1" [selected]="$index + 1 === ui.calMonth()">{{ m }}</option> }
         </select>
         <select class="pl-select pl-select--title" [value]="store.year()" (change)="store.setYear(+$any($event.target).value)" aria-label="Year">
-          @for (y of years(); track y) { <option [value]="y">{{ y }}</option> }
+          @for (y of years(); track y) { <option [value]="y" [selected]="y === store.year()">{{ y }}</option> }
         </select>
         <button type="button" class="pl-icon-btn" (click)="step(1)" aria-label="Next month"><i class="pi pi-chevron-right"></i></button>
         <button type="button" class="pl-btn pl-btn--ghost" (click)="goToday()">Today</button>

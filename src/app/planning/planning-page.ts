@@ -38,7 +38,7 @@ import {
           <div class="pl-year" role="group" aria-label="Year">
             <button type="button" class="pl-icon-btn" (click)="store.setYear(store.year() - 1)" aria-label="Previous year"><i class="pi pi-chevron-left"></i></button>
             <select class="pl-select pl-select--year" [value]="store.year()" (change)="store.setYear(+$any($event.target).value)" aria-label="Planning year">
-              @for (y of years(); track y) { <option [value]="y">{{ y }}</option> }
+              @for (y of years(); track y) { <option [value]="y" [selected]="y === store.year()">{{ y }}</option> }
             </select>
             <button type="button" class="pl-icon-btn" (click)="store.setYear(store.year() + 1)" aria-label="Next year"><i class="pi pi-chevron-right"></i></button>
           </div>

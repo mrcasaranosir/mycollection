@@ -30,10 +30,11 @@ $radius-sm:   7px;
   margin: 0 auto;
   padding: 0 24px 120px;
   font-size: 0.92rem;
-
-  button, input, select, textarea { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid $accent; outline-offset: 2px; }
 }
+
+// Zero-specificity reset so component font sizes win.
+:where(.pl) :where(button, input, select, textarea) { font-family: inherit; font-size: inherit; line-height: inherit; color: inherit; }
 
 .pl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .pl-spacer { flex: 1; }
@@ -190,7 +191,7 @@ $radius-sm:   7px;
 .pl-select--year { font-size: 1.05rem; font-weight: 700; color: $text-hi; padding: 5px 30px 5px 12px; }
 .pl-select--title { font-weight: 700; color: $text-hi; }
 .pl-select--small { padding: 4px 26px 4px 8px; font-size: 0.78rem; }
-.pl-input--tiny { width: 58px; padding: 3px 6px; margin: 0 4px; }
+.pl-field .pl-input.pl-input--tiny, .pl-input--tiny { width: 58px; padding: 3px 6px; margin: 0 4px; display: inline-block; }
 textarea.pl-input { resize: vertical; width: 100%; }
 
 .pl-toggle {
@@ -289,6 +290,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   margin: 0 0 10px;
   .pi { font-size: 0.78rem; }
   &--foot { margin-top: 14px; }
+  &--text { display: block; line-height: 1.5; }
 }
 
 .pl-progress {
@@ -658,9 +660,10 @@ textarea.pl-input { resize: vertical; width: 100%; }
     display: flex;
     align-items: center;
     gap: 5px;
-    img { width: 36px; height: 54px; object-fit: cover; border-radius: 3px; background: $raised-2; &.is-done { opacity: 0.45; } }
+    min-width: 0;
+    img { flex: 1 1 0; min-width: 0; max-width: 40px; aspect-ratio: 2 / 3; height: auto; object-fit: cover; border-radius: 3px; background: $raised-2; &.is-done { opacity: 0.45; } }
   }
-  &__more { color: $text-mid; font-size: 0.78rem; font-weight: 600; padding-left: 4px; }
+  &__more { flex: none; color: $text-mid; font-size: 0.78rem; font-weight: 600; padding-left: 2px; }
   &__noposters { color: $text-lo; font-size: 0.8rem; font-style: italic; padding: 14px 0; }
   &__plans { display: flex; flex-wrap: wrap; gap: 5px; }
   &__releases {
@@ -779,7 +782,7 @@ textarea.pl-input { resize: vertical; width: 100%; }
   gap: 10px;
   &__day { border: 1px solid $border; background: $surface; border-radius: $radius; padding: 10px 12px; &.is-today { border-color: rgba($accent, 0.5); } }
   &__date { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; font-weight: 700; color: $text-hi; margin-bottom: 6px; }
-  &__release { display: flex; align-items: center; gap: 6px; padding: 5px 8px; margin-bottom: 6px; border-radius: 6px; border: 1px dashed rgba($cinema, 0.6); background: $cinema-soft; color: $cinema; font-size: 0.8rem; strong { color: $text-hi; } em { color: $text-mid; } &.pl-release--physical { border-color: rgba($physical, 0.6); background: $physical-soft; color: $physical; } }
+  &__release { display: block; padding: 5px 8px; margin-bottom: 6px; border-radius: 6px; border: 1px dashed rgba($cinema, 0.6); background: $cinema-soft; color: $cinema; font-size: 0.8rem; strong { color: $text-hi; } em { color: $text-mid; } &.pl-release--physical { border-color: rgba($physical, 0.6); background: $physical-soft; color: $physical; } }
   &__list { display: flex; flex-direction: column; gap: 4px; min-height: 8px; }
   &__film {
     display: flex;
