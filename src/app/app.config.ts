@@ -56,6 +56,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter([
       { path: '', pathMatch: 'full', component: HomeComponent, canActivate: collectionGuards },
 
+      { path: 'lists', loadComponent: () => import('./lists/lists-page').then(m => m.ListsPageComponent), canActivate: collectionGuards, title: 'Letterboxd Lists' },
+
       { path: 'planning', loadComponent: () => import('./planning/planning-page').then(m => m.PlanningPageComponent), canActivate: collectionGuards, title: 'Planning' },
 
       { path: 'profile-setup', component: ProfileSetupComponent, canActivate: [SessionGuard, NoProfileGuard] },
