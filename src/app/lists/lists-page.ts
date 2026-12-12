@@ -89,7 +89,7 @@ const UNTAGGED = 'Untagged';
                 @for (l of g.items; track l.id) {
                   <li class="lb-item">
                     @if (safeUrl(l.url); as href) {
-                      <a class="lb-item__link" [href]="href" target="_blank" rel="noopener">
+                      <a class="lb-item__link" [href]="href" [attr.target]="standalone ? null : '_blank'" rel="noopener">
                         <span class="lb-item__title">
                           @for (part of highlight(l.title); track $index) {
                             @if (part.hit) { <mark>{{ part.text }}</mark> } @else { {{ part.text }} }
@@ -172,6 +172,9 @@ export class ListsPageComponent {
   private readonly router = inject(Router);
   private readonly menu = inject(PlanMenu);
   public readonly untagged = UNTAGGED;
+  /** Home-screen app on iPhone: links that open a new tab can do nothing there, so open them in place (iOS shows its own browser with a Done button). */
+  public readonly standalone = (navigator as unknown as { standalone?: boolean }).standalone === true
+    || window.matchMedia('(display-mode: standalone)').matches;
 
   public readonly lists = signal<LbList[]>([]);
   public readonly loaded = signal(false);
@@ -289,7 +292,7 @@ export class ListsPageComponent {
       { label: 'Delete', icon: 'pi-trash', danger: true, separatorBefore: true, run: () => void this.remove(l) },
     ];
     const href = this.safeUrl(l.url);
-    if (href) items.unshift({ label: 'Open on Letterboxd', icon: 'pi-external-link', run: () => { window.open(href, '_blank', 'noopener'); } });
+    if (href) items.unshift({ label: 'Open on Letterboxd', icon: 'pi-external-link', run: () => { if (this.standalone) window.location.href = href; else window.open(href, '_blank', 'noopener'); } });
     this.menu.open(event, items);
   }
 
