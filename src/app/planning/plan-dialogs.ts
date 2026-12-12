@@ -1237,3 +1237,83 @@ export class PlanDuplicateDialogComponent {
 export class PlanConfirmDialogComponent {
   public readonly ui = inject(PlanUi);
 }
+
+// ─────────────────────────────────────────────────────────────
+// Month theme
+// ─────────────────────────────────────────────────────────────
+@Component({
+  selector: 'pl-theme-dialog',
+  standalone: true,
+  imports: [FormsModule],
+  template: `
+    <div class="pl-modal-backdrop" (click)="close()"></div>
+    <div class="pl-modal" role="dialog" aria-modal="true" aria-labelledby="pl-theme-title">
+      <header class="pl-modal__head">
+        <h2 id="pl-theme-title">{{ monthName }} {{ store.year() }} theme</h2>
+        <button type="button" class="pl-icon-btn" (click)="close()" aria-label="Close"><i class="pi pi-times"></i></button>
+      </header>
+      <div class="pl-modal__body">
+        @if (!store.themesAvailable()) {
+          <p class="pl-error-note">Themes aren’t switched on in the database yet, so this can’t be saved.</p>
+        }
+        <label class="pl-field"><span>Theme <em>(leave blank for none)</em></span>
+          <input class="pl-input" [ngModel]="theme()" (ngModelChange)="theme.set($event)" placeholder="e.g. M. Night Shyamalan" autofocus (keyup.enter)="save()" />
+        </label>
+        @if (planNames().length) {
+          <div class="pl-field"><span>Use a plan name</span>
+            <div class="pl-theme-picks">
+              @for (n of planNames(); track n) { <button type="button" class="pl-chip" (click)="theme.set(n)">{{ n }}</button> }
+            </div>
+          </div>
+        }
+        <div class="pl-field"><span>Representative poster</span>
+          @if (films().length) {
+            <div class="pl-art-choices">
+              <button type="button" class="pl-art-choice" [class.is-on]="cover() === null" (click)="cover.set(null)" title="First film in the month"><i class="pi pi-images"></i><span>Auto</span></button>
+              @for (f of films(); track f.id) {
+                <button type="button" class="pl-art-choice" [class.is-on]="cover() === f.id" (click)="cover.set(f.id)" [attr.title]="f.title" [attr.aria-label]="f.title"><img [src]="poster(f.posterPath)" alt="" /></button>
+              }
+            </div>
+          } @else {
+            <p class="pl-muted pl-small">Add films to {{ monthName }} to choose a poster.</p>
+          }
+        </div>
+      </div>
+      <footer class="pl-modal__foot">
+        @if (current()?.theme) { <button type="button" class="pl-btn pl-btn--ghost pl-btn--danger" (click)="clear()">Remove theme</button> }
+        <span class="pl-spacer"></span>
+        <button type="button" class="pl-btn pl-btn--ghost" (click)="close()">Cancel</button>
+        <button type="button" class="pl-btn pl-btn--primary" (click)="save()" [disabled]="busy() || !store.themesAvailable()">Save</button>
+      </footer>
+    </div>
+  `,
+})
+export class PlanThemeDialogComponent {
+  public readonly store = inject(PlanStore);
+  public readonly ui = inject(PlanUi);
+  private readonly month = this.ui.themeEdit() ?? 1;
+  public readonly monthName = MONTHS[this.month - 1];
+  public readonly current = computed(() => this.store.monthInfo(this.month));
+  public readonly theme = signal(this.ui.themeDraft() ?? this.store.monthInfo(this.month)?.theme ?? '');
+  public readonly cover = signal<number | null>(this.store.monthInfo(this.month)?.coverEntryId ?? null);
+  public readonly busy = signal(false);
+  public readonly films = computed(() => this.store.entries().filter(e => e.month === this.month && e.posterPath).slice(0, 24));
+  public readonly planNames = computed(() => this.store.groups().filter(g => g.homeMonth === this.month).map(g => g.name));
+
+  public poster(p: string | null) { return posterUrl(p, 'w92'); }
+  public close() { this.ui.themeEdit.set(null); this.ui.themeDraft.set(null); }
+
+  public async save() {
+    this.busy.set(true);
+    const ok = await this.store.setMonthTheme(this.month, this.theme(), this.cover(), `Saved ${this.monthName}’s theme`);
+    this.busy.set(false);
+    if (ok) this.close();
+  }
+
+  public async clear() {
+    this.busy.set(true);
+    const ok = await this.store.setMonthTheme(this.month, null, this.cover(), `Removed ${this.monthName}’s theme`);
+    this.busy.set(false);
+    if (ok) this.close();
+  }
+}

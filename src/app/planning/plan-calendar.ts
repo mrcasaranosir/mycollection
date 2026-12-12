@@ -4,6 +4,7 @@ import { MONTHS, PlanEntry, WEEKDAYS, daysInMonth, formatDate, isoDate, parseIso
 import { PlanStore } from './plan-store.service';
 import { PlanUi } from './plan-ui.service';
 import { PlanMenu, entryMenuItems } from './plan-shared';
+import { PlanSuggestionsComponent } from './plan-suggest';
 
 interface ReleaseMarker { title: string; kind: 'theatrical' | 'physical'; provisional: boolean; posterPath: string | null }
 
@@ -20,7 +21,7 @@ interface Day {
 @Component({
   selector: 'pl-calendar',
   standalone: true,
-  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragPlaceholder],
+  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragPlaceholder, PlanSuggestionsComponent],
   template: `
     <div class="pl-cal-head">
       <div class="pl-cal-nav">
@@ -35,12 +36,22 @@ interface Day {
         <button type="button" class="pl-btn pl-btn--ghost" (click)="goToday()">Today</button>
       </div>
       <div class="pl-cal-tools">
-        <div class="pl-seg" role="group" aria-label="Calendar layout">
-          <button type="button" [class.is-on]="mode() === 'grid'" (click)="ui.setCalMode('grid')" [disabled]="narrow()"><i class="pi pi-th-large"></i>Calendar</button>
-          <button type="button" [class.is-on]="mode() === 'agenda'" (click)="ui.setCalMode('agenda')"><i class="pi pi-list"></i>Agenda</button>
+        <div class="pl-seg" role="group" aria-label="Month layout">
+          <button type="button" [class.is-on]="mode() === 'grid'" [attr.aria-pressed]="mode() === 'grid'" (click)="setMode('grid')"><i class="pi pi-th-large"></i>Posters</button>
+          <button type="button" [class.is-on]="mode() === 'agenda'" [attr.aria-pressed]="mode() === 'agenda'" (click)="setMode('agenda')"><i class="pi pi-list"></i>Agenda</button>
         </div>
-        <button type="button" class="pl-btn pl-btn--primary" (click)="ui.openAdd({ month: ui.calMonth() })"><i class="pi pi-plus"></i>Add film</button>
       </div>
+    </div>
+
+    <div class="pl-month-theme">
+      @if (theme(); as t) {
+        <span class="pl-month-theme__label">Theme</span><strong>{{ t }}</strong>
+      } @else {
+        <span class="pl-muted">No theme for {{ months[ui.calMonth() - 1] }}</span>
+      }
+      @if (store.themesAvailable()) {
+        <button type="button" class="pl-link-btn" (click)="ui.themeEdit.set(ui.calMonth())">{{ theme() ? 'Edit' : 'Add a theme' }}</button>
+      }
     </div>
 
     <div class="pl-legend" aria-label="Key">
@@ -65,8 +76,8 @@ interface Day {
                 </span>
               }
               <div class="pl-day__list" cdkDropList [id]="'d-' + d.iso" [cdkDropListData]="d" [cdkDropListDisabled]="!d.inMonth" (cdkDropListDropped)="dropOnDay($event)">
-                @for (e of d.entries; track e.id) {
-                  <div class="pl-cal-film" cdkDrag [cdkDragData]="e" [class.is-cinema]="e.viewingType === 'cinema'" [class.is-done]="e.status !== 'planned'"
+                @for (e of d.entries; track e.id; let i = $index) {
+                  <div class="pl-cal-film" [class.is-hidden]="i >= 2 && expanded() !== d.iso" [class.is-solo]="d.entries.length === 1" cdkDrag [cdkDragData]="e" [class.is-cinema]="e.viewingType === 'cinema'" [class.is-done]="e.status !== 'planned'"
                        (click)="$event.stopPropagation(); ui.entryOpen.set(e.id)" [attr.title]="e.title + (e.viewingType === 'cinema' ? ' (cinema)' : '')">
                     <div class="pl-drag-placeholder pl-drag-placeholder--tile" *cdkDragPlaceholder></div>
                     @if (poster(e); as src) { <img [src]="src" alt="" loading="lazy" draggable="false" /> } @else { <span class="pl-cal-film__noimg"><i class="pi pi-video"></i></span> }
@@ -77,6 +88,12 @@ interface Day {
                   </div>
                 }
               </div>
+              @if (d.entries.length > 2) {
+                <button type="button" class="pl-day__more" (click)="$event.stopPropagation(); expanded.set(expanded() === d.iso ? null : d.iso)"
+                        [attr.aria-expanded]="expanded() === d.iso">
+                  {{ expanded() === d.iso ? 'Show less' : '+' + (d.entries.length - 2) + ' more' }}
+                </button>
+              }
             </div>
           }
         </div>
@@ -148,6 +165,7 @@ interface Day {
         </div>
       </section>
     </div>
+    <pl-suggestions [month]="ui.calMonth()" />
   `,
 })
 export class PlanCalendarComponent {
@@ -158,7 +176,16 @@ export class PlanCalendarComponent {
   public readonly weekdays = WEEKDAYS;
 
   public readonly narrow = signal(false);
-  public readonly mode = computed(() => (this.narrow() ? 'agenda' : this.ui.calMode()));
+  /** Phones start on the readable agenda, but the poster calendar stays one tap away. */
+  private readonly phoneMode = signal<'grid' | 'agenda'>((localStorage.getItem('plan.calModePhone') as 'grid' | 'agenda') || 'agenda');
+  public readonly mode = computed(() => (this.narrow() ? this.phoneMode() : this.ui.calMode()));
+  public readonly expanded = signal<string | null>(null);
+  public readonly theme = computed(() => { this.store.months(); return this.store.monthInfo(this.ui.calMonth())?.theme ?? null; });
+
+  public setMode(m: 'grid' | 'agenda') {
+    if (this.narrow()) { this.phoneMode.set(m); localStorage.setItem('plan.calModePhone', m); }
+    else this.ui.setCalMode(m);
+  }
 
   constructor() {
     const mq = window.matchMedia('(max-width: 760px)');
@@ -243,7 +270,7 @@ export class PlanCalendarComponent {
 
   public readonly agendaDays = computed(() => this.days().filter(d => d.inMonth && (d.entries.length || d.releases.length)));
 
-  public poster(e: PlanEntry) { return posterUrl(e.posterPath, 'w92'); }
+  public poster(e: PlanEntry) { return posterUrl(e.posterPath, 'w154'); }
   public fmtDay(iso: string) { return formatDate(iso, { weekday: true }); }
   public kindLabel(k: 'theatrical' | 'physical') { return releaseKindLabel(k); }
   public groupName(e: PlanEntry) { return e.groupId != null ? this.store.groupById().get(e.groupId)?.name ?? null : null; }

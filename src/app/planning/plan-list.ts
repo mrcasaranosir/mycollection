@@ -4,6 +4,7 @@ import { MONTHS, PlanEntry, PlanGroup, Progress, planTypeIcon, planTypeLabel, pr
 import { PlanStore } from './plan-store.service';
 import { PlanUi } from './plan-ui.service';
 import { PlanEntryRowComponent, PlanMenu, PlanProgressComponent, MenuItem } from './plan-shared';
+import { PlanSuggestionsComponent } from './plan-suggest';
 
 type Row =
   | { kind: 'entry'; key: string; entry: PlanEntry; group: PlanGroup | null }
@@ -21,6 +22,7 @@ interface MonthBlock {
   empty: boolean;
   hiddenByFilter: boolean;
   collapsed: boolean;
+  theme: string | null;
 }
 
 /** Month value (null for unscheduled) from a drop-list id like "m-3" or "m-0". */
@@ -32,7 +34,7 @@ function monthOfList(id: string): number | null {
 @Component({
   selector: 'pl-list',
   standalone: true,
-  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, CdkDragPlaceholder, PlanEntryRowComponent, PlanProgressComponent],
+  imports: [CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, CdkDragPlaceholder, PlanEntryRowComponent, PlanProgressComponent, PlanSuggestionsComponent],
   template: `
     <div class="pl-toolbar">
       <div class="pl-toolbar__group">
@@ -64,6 +66,8 @@ function monthOfList(id: string): number | null {
       <p class="pl-hint"><i class="pi pi-info-circle"></i>Sorted view — switch back to Manual order to drag films around.</p>
     }
 
+    <pl-suggestions />
+
     <div class="pl-months" cdkDropListGroup>
       @for (block of blocks(); track block.index) {
         @if (!block.hiddenByFilter) {
@@ -73,8 +77,17 @@ function monthOfList(id: string): number | null {
                 <i class="pi" [class.pi-chevron-down]="!block.collapsed" [class.pi-chevron-right]="block.collapsed"></i>
                 <span class="pl-month__name">{{ block.name }}</span>
               </button>
-              @if (block.empty) {
+              @if (block.month && store.themesAvailable()) {
+                <button type="button" class="pl-month__theme" [class.is-blank]="!block.theme" (click)="ui.themeEdit.set(block.month)"
+                        [attr.aria-label]="block.theme ? 'Edit ' + block.name + ' theme: ' + block.theme : 'Add a theme for ' + block.name">
+                  @if (block.theme) { <span>{{ block.theme }}</span><i class="pi pi-pencil" aria-hidden="true"></i> }
+                  @else { <i class="pi pi-plus" aria-hidden="true"></i><span>Theme</span> }
+                </button>
+              }
+              @if (block.empty && !block.theme) {
                 <span class="pl-pill pl-pill--muted">Unplanned</span>
+              } @else if (block.empty) {
+                <span class="pl-month__counts">No films yet</span>
               } @else {
                 <span class="pl-month__counts">{{ block.planned }} planned · {{ block.completed }} done</span>
                 <pl-progress class="pl-month__progress" [p]="block.progress" />
@@ -137,10 +150,12 @@ function monthOfList(id: string): number | null {
               @if (block.rows.length === 0) {
                 <div class="pl-month__empty">
                   @if (block.empty) {
-                    Nothing planned yet.
+                    {{ block.theme ? 'No films for this theme yet.' : 'No theme or films yet.' }}
                     <button type="button" class="pl-link-btn" (click)="ui.openAdd({ month: block.month })">Add films</button>
-                    or
-                    <button type="button" class="pl-link-btn" (click)="ui.groupEdit.set({ id: null, preset: { homeMonth: block.month } })">create a plan</button>
+                    @if (block.month && !block.theme && store.themesAvailable()) {
+                      · <button type="button" class="pl-link-btn" (click)="ui.themeEdit.set(block.month)">add a theme</button>
+                    }
+                    · <button type="button" class="pl-link-btn" (click)="ui.groupEdit.set({ id: null, preset: { homeMonth: block.month } })">create a plan</button>
                   } @else {
                     No films match your filters.
                   }
@@ -167,6 +182,7 @@ export class PlanListComponent {
     const sort = this.ui.sort();
     const filtering = this.ui.filtersActive();
     const collapsedMonths = this.ui.collapsedMonths();
+    this.store.months();
     this.ui.collapsedGroups();
     const out: MonthBlock[] = [];
 
@@ -234,6 +250,7 @@ export class PlanListComponent {
         empty: inMonth.length === 0 && !groups.some(g => g.homeMonth === month),
         hiddenByFilter: filtering && tops.length === 0,
         collapsed: collapsedMonths.has(i),
+        theme: month ? this.store.monthInfo(month)?.theme ?? null : null,
       });
     }
     return out;
@@ -253,6 +270,9 @@ export class PlanListComponent {
       { label: 'Add films', icon: 'pi-plus', run: () => this.ui.openAdd({ month: block.month }) },
       { label: 'Create a plan here', icon: 'pi-folder-plus', run: () => this.ui.groupEdit.set({ id: null, preset: { homeMonth: block.month } }) },
     ];
+    if (block.month && this.store.themesAvailable()) {
+      items.unshift({ label: block.theme ? 'Edit theme' : 'Add a theme', icon: 'pi-tag', run: () => this.ui.themeEdit.set(block.month) });
+    }
     if (block.month) {
       items.push({ label: 'Open calendar', icon: 'pi-calendar', run: () => this.ui.openCalendar(block.month as number) });
       items.push({

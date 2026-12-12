@@ -6,12 +6,12 @@ import { PlanStore } from './plan-store.service';
 import { PlanUi, StatusFilter, TypeFilter } from './plan-ui.service';
 import { PlanMenuHostComponent, PlanProgressComponent } from './plan-shared';
 import { PlanListComponent } from './plan-list';
-import { PlanOverviewComponent } from './plan-overview';
+import { PlanYearComponent } from './plan-year';
 import { PlanCalendarComponent } from './plan-calendar';
 import { PlanPlansComponent } from './plan-plans';
 import {
   PlanAddDialogComponent, PlanConfirmDialogComponent, PlanDuplicateDialogComponent, PlanEntryDialogComponent,
-  PlanGroupDialogComponent, PlanMoveDialogComponent, PlanScheduleDialogComponent,
+  PlanGroupDialogComponent, PlanMoveDialogComponent, PlanScheduleDialogComponent, PlanThemeDialogComponent,
 } from './plan-dialogs';
 
 @Component({
@@ -20,9 +20,9 @@ import {
   encapsulation: ViewEncapsulation.None,
   styleUrl: './planning.scss',
   imports: [SiteNavComponent, 
-    PlanListComponent, PlanOverviewComponent, PlanCalendarComponent, PlanPlansComponent, PlanProgressComponent, PlanMenuHostComponent,
+    PlanListComponent, PlanYearComponent, PlanCalendarComponent, PlanPlansComponent, PlanProgressComponent, PlanMenuHostComponent,
     PlanAddDialogComponent, PlanEntryDialogComponent, PlanGroupDialogComponent, PlanMoveDialogComponent,
-    PlanScheduleDialogComponent, PlanDuplicateDialogComponent, PlanConfirmDialogComponent,
+    PlanScheduleDialogComponent, PlanDuplicateDialogComponent, PlanConfirmDialogComponent, PlanThemeDialogComponent,
   ],
   template: `
     <app-site-nav />
@@ -50,13 +50,16 @@ import {
           </div>
         }
         <div class="pl-head__actions">
-          <div class="pl-seg pl-seg--views" role="tablist" aria-label="View">
+          <div class="pl-seg pl-seg--views" role="tablist" aria-label="Planner mode">
             @for (v of views; track v.key) {
               <button type="button" role="tab" [attr.aria-selected]="ui.view() === v.key" [class.is-on]="ui.view() === v.key" (click)="ui.setView(v.key)">
-                <i class="pi {{ v.icon }}"></i><span>{{ v.label }}</span>
+                <i class="pi {{ v.icon }}" aria-hidden="true"></i><span>{{ v.label }}</span>
               </button>
             }
           </div>
+          <button type="button" class="pl-btn pl-btn--ghost pl-plans-link" [class.is-on]="ui.view() === 'plans'" [attr.aria-pressed]="ui.view() === 'plans'" (click)="ui.setView('plans')">
+            <i class="pi pi-ticket" aria-hidden="true"></i><span>Plans &amp; releases</span>
+          </button>
           <span class="pl-spacer"></span>
           <button type="button" class="pl-btn" (click)="ui.groupEdit.set({ id: null })"><i class="pi pi-folder-plus"></i><span>Create plan</span></button>
           <button type="button" class="pl-btn pl-btn--primary" (click)="ui.openAdd({ month: ui.defaultMonth() })"><i class="pi pi-plus"></i><span>Add film</span></button>
@@ -101,7 +104,7 @@ import {
         } @else if (!store.loaded() || (store.loading() && !store.entries().length && !store.groups().length)) {
           <div class="pl-loading"><i class="pi pi-spin pi-spinner"></i>Loading {{ store.year() }}…</div>
         } @else {
-          @if (!store.entries().length && !store.groups().length && ui.view() !== 'plans') {
+          @if (!store.entries().length && !store.groups().length && ui.view() === 'list') {
             <div class="pl-empty-note pl-empty-note--year">
               <i class="pi pi-calendar-plus"></i>
               <p>Nothing planned for {{ store.year() }} yet.</p>
@@ -114,8 +117,13 @@ import {
           }
           @switch (ui.view()) {
             @case ('list') { <pl-list /> }
-            @case ('overview') { <pl-overview /> }
-            @case ('calendar') { <pl-calendar /> }
+            @case ('calendar') {
+              <div class="pl-seg pl-seg--sub" role="tablist" aria-label="Calendar view">
+                <button type="button" role="tab" [attr.aria-selected]="ui.calView() === 'year'" [class.is-on]="ui.calView() === 'year'" (click)="ui.setCalView('year')"><i class="pi pi-th-large" aria-hidden="true"></i>Year at a glance</button>
+                <button type="button" role="tab" [attr.aria-selected]="ui.calView() === 'month'" [class.is-on]="ui.calView() === 'month'" (click)="ui.setCalView('month')"><i class="pi pi-calendar" aria-hidden="true"></i>Monthly planner</button>
+              </div>
+              @if (ui.calView() === 'year') { <pl-year /> } @else { <pl-calendar /> }
+            }
             @case ('plans') { <pl-plans /> }
           }
         }
@@ -152,6 +160,7 @@ import {
       @if (ui.moveOpen()) { <pl-move-dialog /> }
       @if (ui.scheduleOpen()) { <pl-schedule-dialog /> }
       @if (ui.duplicateOpen() != null) { <pl-duplicate-dialog /> }
+      @if (ui.themeEdit() != null) { <pl-theme-dialog /> }
       <pl-confirm-dialog />
     </div>
   `,
@@ -162,10 +171,8 @@ export class PlanningPageComponent {
   private readonly router = inject(Router);
 
   public readonly views: { key: PlanView; label: string; icon: string }[] = [
-    { key: 'list', label: 'Yearly list', icon: 'pi-list' },
-    { key: 'overview', label: 'Overview', icon: 'pi-th-large' },
+    { key: 'list', label: 'List / Agenda', icon: 'pi-list' },
     { key: 'calendar', label: 'Calendar', icon: 'pi-calendar' },
-    { key: 'plans', label: 'Plans & releases', icon: 'pi-ticket' },
   ];
 
   public readonly years = computed(() => {
@@ -209,6 +216,7 @@ export class PlanningPageComponent {
     else if (this.ui.moveOpen()) this.ui.moveOpen.set(null);
     else if (this.ui.scheduleOpen()) this.ui.scheduleOpen.set(null);
     else if (this.ui.duplicateOpen() != null) this.ui.duplicateOpen.set(null);
+    else if (this.ui.themeEdit() != null) { this.ui.themeEdit.set(null); this.ui.themeDraft.set(null); }
   }
 
   @HostListener('document:keydown', ['$event'])

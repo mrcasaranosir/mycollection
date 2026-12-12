@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { SupabaseService } from '../supabase.service';
 import {
-  PlanEntry, PlanEntryDraft, PlanGroup, PlanGroupDraft, ReleaseInfo, ReleaseKind, ReleaseStatus,
+  PlanEntry, PlanEntryDraft, PlanGroup, PlanGroupDraft, PlanMonth, ReleaseInfo, ReleaseKind, ReleaseStatus,
   parseIso, shiftToYear, sortBetween, todayIso,
 } from './plan-model';
 
@@ -22,6 +22,7 @@ interface GroupRow {
 
 const ENTRIES = 'plan_entries';
 const GROUPS = 'plan_groups';
+const MONTHS = 'plan_months';
 
 function fromEntryRow(r: EntryRow): PlanEntry {
   return {
@@ -103,6 +104,8 @@ interface UndoStep {
   groupsBefore: PlanGroup[];
   createdEntryIds: number[];
   createdGroupIds: number[];
+  /** Extra restore step for changes outside plans and films (e.g. month themes). */
+  custom?: () => Promise<void>;
 }
 
 export interface DiarySuggestion {
@@ -133,6 +136,10 @@ export class PlanStore {
   public readonly year = signal<number>(Number(localStorage.getItem('plan.year')) || new Date().getFullYear() + 1);
   private readonly _entries = signal<PlanEntry[]>([]);
   private readonly _groups = signal<PlanGroup[]>([]);
+  private readonly _months = signal<PlanMonth[]>([]);
+  public readonly months = this._months.asReadonly();
+  /** False if month themes could not be loaded (e.g. the themes table is missing); everything else still works. */
+  public readonly themesAvailable = signal(true);
   public readonly entries = this._entries.asReadonly();
   public readonly groups = this._groups.asReadonly();
   public readonly loading = signal(false);
@@ -179,16 +186,20 @@ export class PlanStore {
       return;
     }
     try {
-      const [g, e, years] = await Promise.all([
+      const [g, e, years, m] = await Promise.all([
         client.from(GROUPS).select('*').eq('year', year).order('sort_order'),
         client.from(ENTRIES).select('*').eq('year', year).order('sort_order'),
         client.from(GROUPS).select('year'),
+        client.from(MONTHS).select('id, year, month, theme, cover_entry_id').eq('year', year),
       ]);
       if (seq !== this.loadSeq) return;
       if (g.error) throw g.error;
       if (e.error) throw e.error;
       this._groups.set(((g.data ?? []) as GroupRow[]).map(fromGroupRow));
       this._entries.set(((e.data ?? []) as EntryRow[]).map(fromEntryRow));
+      this.themesAvailable.set(!m.error);
+      this._months.set(m.error ? [] : ((m.data ?? []) as { id: number; year: number; month: number; theme: string | null; cover_entry_id: number | null }[])
+        .map(r => ({ id: Number(r.id), year: r.year, month: r.month, theme: r.theme, coverEntryId: r.cover_entry_id == null ? null : Number(r.cover_entry_id) })));
       const ys = new Set<number>(((years.data ?? []) as { year: number }[]).map(r => r.year));
       this.knownYears.set([...ys].sort((a, b) => a - b));
       this.loaded.set(true);
@@ -230,6 +241,7 @@ export class PlanStore {
     if (!client) return;
     this.saving.update(n => n + 1);
     try {
+      if (step.custom) await step.custom();
       if (step.createdEntryIds.length) await client.from(ENTRIES).delete().in('id', step.createdEntryIds);
       if (step.groupsBefore.length) {
         const { error } = await client.from(GROUPS).upsert(step.groupsBefore.map(g => toGroupRow(g)));
@@ -498,6 +510,54 @@ export class PlanStore {
     }
     this.toast(`Copied “${group.name}” to ${targetYear}`);
     return true;
+  }
+
+  // ── Month themes ───────────────────────────────────────────
+  public monthInfo(month: number): PlanMonth | null {
+    return this._months().find(m => m.month === month) ?? null;
+  }
+
+  /** The poster that represents a month: the chosen film, else the first film (in plan order) with a poster. */
+  public coverFor(month: number): PlanEntry | null {
+    const entries = this._entries().filter(e => e.month === month);
+    const chosen = this.monthInfo(month)?.coverEntryId;
+    const hit = chosen != null ? entries.find(e => e.id === chosen && e.posterPath) : undefined;
+    if (hit) return hit;
+    const groups = this.groupById();
+    const key = (e: PlanEntry) => (e.groupId != null && groups.has(e.groupId) ? groups.get(e.groupId)!.sortOrder + e.sortOrder / 1e6 : e.sortOrder);
+    return [...entries].filter(e => e.posterPath).sort((a, b) => key(a) - key(b))[0] ?? null;
+  }
+
+  /** Sets (or clears) a month's theme and representative film. */
+  public async setMonthTheme(month: number, theme: string | null, coverEntryId: number | null, label: string | null = 'Updated the month theme'): Promise<boolean> {
+    const year = this.year();
+    const before = this.monthInfo(month);
+    const clean = theme?.trim() || null;
+    const ok = await this.run(async () => {
+      const client = await this.supabase.getClient();
+      if (!client) throw new Error('No database connection');
+      const row = { year, month, theme: clean, cover_entry_id: coverEntryId, updated_at: new Date().toISOString() };
+      const res = before
+        ? await client.from(MONTHS).update(row).eq('id', before.id).select('id').single()
+        : await client.from(MONTHS).insert(row).select('id').single();
+      if (res.error) throw res.error;
+      const id = Number((res.data as { id: number }).id);
+      this._months.update(list => [...list.filter(m => m.month !== month), { id, year, month, theme: clean, coverEntryId }]);
+      return true;
+    }, 'The theme could not be saved.');
+    if (ok && label) {
+      this.pushUndo({
+        label, entriesBefore: [], groupsBefore: [], createdEntryIds: [], createdGroupIds: [],
+        custom: async () => {
+          const client = await this.supabase.getClient();
+          if (!client) return;
+          const current = this.monthInfo(month);
+          if (!current) return;
+          await client.from(MONTHS).update({ theme: before?.theme ?? null, cover_entry_id: before?.coverEntryId ?? null }).eq('id', current.id);
+        },
+      });
+    }
+    return !!ok;
   }
 
   // ── Film Diary matching ────────────────────────────────────

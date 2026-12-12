@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { PlanEntry, PlanGroup, PlanView, SortMode, ReleaseInfo, parseIso, todayIso } from './plan-model';
+import { CalView, PlanEntry, PlanGroup, PlanView, SortMode, ReleaseInfo, parseIso, todayIso } from './plan-model';
 import { PlanStore } from './plan-store.service';
 
 export type StatusFilter = 'all' | 'incomplete' | 'completed' | 'unscheduled';
@@ -21,6 +21,12 @@ export interface ConfirmRequest {
 
 export type MoveTarget = { kind: 'entries'; ids: number[] } | { kind: 'group'; id: number; fromMonth: number | null };
 
+function readView(): PlanView {
+  const v = localStorage.getItem('plan.view');
+  if (v === 'overview') return 'calendar';
+  return v === 'calendar' || v === 'plans' ? v : 'list';
+}
+
 function readBool(key: string, fallback: boolean): boolean {
   const v = localStorage.getItem(key);
   return v == null ? fallback : v === '1';
@@ -31,7 +37,13 @@ function readBool(key: string, fallback: boolean): boolean {
 export class PlanUi {
   private readonly store = inject(PlanStore);
 
-  public readonly view = signal<PlanView>((localStorage.getItem('plan.view') as PlanView) || 'list');
+  public readonly view = signal<PlanView>(readView());
+  /** Calendar sub-view: the whole year, or one month's planner. */
+  public readonly calView = signal<CalView>(localStorage.getItem('plan.calView') === 'month' || localStorage.getItem('plan.view') === 'calendar' && !localStorage.getItem('plan.calView') ? 'month' : 'year');
+  /** Month whose theme is being edited. */
+  public readonly themeEdit = signal<number | null>(null);
+  /** Text to start the theme editor with (e.g. from a suggestion); null = the saved theme. */
+  public readonly themeDraft = signal<string | null>(null);
   /** Month shown by the calendar (1-12). */
   public readonly calMonth = signal<number>(Number(localStorage.getItem('plan.calMonth')) || new Date().getMonth() + 1);
   public readonly calMode = signal<'grid' | 'agenda'>((localStorage.getItem('plan.calMode') as 'grid' | 'agenda') || 'grid');
@@ -66,10 +78,17 @@ export class PlanUi {
     localStorage.setItem('plan.view', v);
   }
 
+  /** Opens the monthly planner for a month. */
   public openCalendar(month: number) {
     this.setCalMonth(month);
+    this.setCalView('month');
     this.setView('calendar');
     window.scrollTo({ top: 0 });
+  }
+
+  public setCalView(v: CalView) {
+    this.calView.set(v);
+    localStorage.setItem('plan.calView', v);
   }
 
   public setCalMonth(m: number) {

@@ -2,7 +2,8 @@ export type PlanStatus = 'planned' | 'watched' | 'skipped';
 export type ViewingType = 'home' | 'cinema';
 export type ReleaseKind = 'theatrical' | 'physical';
 export type ReleaseStatus = 'confirmed' | 'provisional' | 'unknown';
-export type PlanView = 'list' | 'overview' | 'calendar' | 'plans';
+export type PlanView = 'list' | 'calendar' | 'plans';
+export type CalView = 'year' | 'month';
 export type SortMode = 'manual' | 'alpha' | 'date' | 'release' | 'status';
 
 /** One planned viewing of a film. A film can be planned many times (rewatches, other years). */
@@ -52,6 +53,15 @@ export interface PlanGroup {
   releaseManual: boolean;
   artworkPath: string | null;
   createdAt: string;
+}
+
+/** A month's theme in a planning year (e.g. January = "M. Night Shyamalan"). */
+export interface PlanMonth {
+  id: number;
+  year: number;
+  month: number;
+  theme: string | null;
+  coverEntryId: number | null;
 }
 
 export type PlanEntryDraft = Omit<PlanEntry, 'id' | 'createdAt'>;
