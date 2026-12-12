@@ -29,6 +29,7 @@ import {
         <button type="button" class="pl-navchip" (click)="go('/bluray')"><i class="pi pi-video"></i><span>Blu-rays</span></button>
         <button type="button" class="pl-navchip" (click)="go('/diary')"><i class="pi pi-book"></i><span>Film Diary</span></button>
         <span class="pl-navchip is-active"><i class="pi pi-calendar"></i><span>Planning</span></span>
+        <button type="button" class="pl-navchip" (click)="go('/lists')"><i class="pi pi-list"></i><span>Lists</span></button>
         @if (store.saving() > 0) { <span class="pl-saving"><i class="pi pi-spin pi-spinner"></i>Saving…</span> }
       </nav>
 

@@ -13,6 +13,10 @@
         <i class="pi pi-calendar"></i>
         <span>Planning</span>
       </button>
+      <button class="nav-chip" (click)="openLists()">
+        <i class="pi pi-list"></i>
+        <span>Lists</span>
+      </button>
       <button *ngIf="!isReadOnly" class="nav-chip" [class.is-active]="isWishlist" (click)="toggleWishlist()">
         <i class="pi" [ngClass]="isWishlist ? 'pi-list' : 'pi-heart'"></i>
         <span>{{ isWishlist ? 'Collection' : 'Wishlist' }}</span>

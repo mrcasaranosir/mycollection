@@ -313,6 +313,7 @@ export class CollectionComponent implements OnInit {
 
   public openDiary() { void this.router.navigate(['/diary']); }
   public openPlanning() { void this.router.navigate(['/planning']); }
+  public openLists() { void this.router.navigate(['/lists']); }
 
   public logOut() {
     this.closeAccountMenu();

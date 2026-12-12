@@ -54,9 +54,13 @@ $radius-sm:   7px;
   z-index: 40;
   background: rgba($bg, 0.92);
   backdrop-filter: blur(16px);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .pl-navchip {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
