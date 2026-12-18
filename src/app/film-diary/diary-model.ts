@@ -13,6 +13,8 @@ export interface DiaryFilm {
   tmdbId: number | null;
   posterPath: string | null;
   runtime: number | null;       // minutes
+  /** TMDb genres, main genre first. Missing on very old or unmatched entries. */
+  genres?: string[] | null;
 }
 
 export type DiaryFilmDraft = Omit<DiaryFilm, 'id'>;

@@ -72,6 +72,7 @@ export const appConfig: ApplicationConfig = {
           { path: 'collections', component: DiaryCollectionsComponent, title: 'Collections · Film Diary' },
           { path: 'collections/:flag', component: DiaryCollectionsComponent, title: 'Collections · Film Diary' },
           { path: 'stats', component: DiaryStatsComponent, title: 'Stats · Film Diary' },
+          { path: 'wrapped', loadComponent: () => import('./film-diary/diary-wrapped').then(m => m.DiaryWrappedComponent), title: 'Wrapped · Film Diary' },
           { path: 'film/:id', component: DiaryFilmComponent, title: 'Film · Film Diary' },
         ],
       },

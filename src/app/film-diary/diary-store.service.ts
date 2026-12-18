@@ -18,10 +18,11 @@ interface FilmDiaryRow {
   tmdb_id: number | null;
   poster_path: string | null;
   runtime: number | null;
+  genres: string[] | null;
 }
 
 const TABLE = 'film_diary';
-const COLUMNS = 'id, watched_date, name, year, director, rating, rewatch, tags, flags, foreign_language, notes, tmdb_id, poster_path, runtime';
+const COLUMNS = 'id, watched_date, name, year, director, rating, rewatch, tags, flags, foreign_language, notes, tmdb_id, poster_path, runtime, genres';
 const PAGE = 1000;
 
 /** Loads and saves the Film Diary, and keeps one shared, newest-first list for every diary page. */
@@ -94,7 +95,7 @@ export class DiaryStore {
     const client = await this.supabase.getClient();
     if (!client) return null;
     const changedFilm = draft.name.trim() !== film.name || draft.year !== film.year;
-    const base = changedFilm ? { ...draft, tmdbId: null, posterPath: null, runtime: null } : draft;
+    const base = changedFilm ? { ...draft, tmdbId: null, posterPath: null, runtime: null, genres: null } : draft;
     const enriched = await this.enrich(base);
     const { data, error } = await client.from(TABLE).update(toRow(enriched)).eq('id', film.id).select(COLUMNS).single();
     if (error || !data) {
@@ -150,7 +151,18 @@ export class DiaryStore {
 
   /** Fills in poster, TMDb id, runtime, and a blank director or year, from TMDb. */
   private async enrich(draft: DiaryFilmDraft): Promise<DiaryFilmDraft> {
-    if (draft.posterPath && draft.tmdbId) return draft;
+    if (draft.posterPath && draft.tmdbId) {
+      if (draft.genres?.length && draft.runtime) return draft;
+      // Known film: just fill in the details that are missing.
+      const d = await this.posters.fetchDetails(draft.tmdbId);
+      if (!d) return draft;
+      return {
+        ...draft,
+        genres: draft.genres?.length ? draft.genres : (d.genres ?? draft.genres ?? null),
+        runtime: draft.runtime ?? d.runtime,
+        director: draft.director?.trim() ? draft.director : (d.director ?? draft.director),
+      };
+    }
     try {
       const results = await this.posters.fetchPosters([
         { id: 0, title: draft.name, year: draft.year ? String(draft.year) : undefined },
@@ -162,6 +174,7 @@ export class DiaryStore {
         tmdbId: r.tmdbId,
         posterPath: r.posterPath,
         runtime: r.runtime ?? draft.runtime,
+        genres: r.genres ?? draft.genres ?? null,
         director: draft.director?.trim() ? draft.director : (r.director ?? draft.director),
         year: draft.year ?? (r.year ? Number(r.year) : null),
       };
@@ -191,6 +204,7 @@ function fromRow(r: FilmDiaryRow): DiaryFilm {
     tmdbId: r.tmdb_id,
     posterPath: r.poster_path,
     runtime: r.runtime,
+    genres: r.genres,
   };
 }
 
@@ -209,5 +223,6 @@ function toRow(d: DiaryFilmDraft) {
     tmdb_id: d.tmdbId,
     poster_path: d.posterPath,
     runtime: d.runtime,
+    genres: d.genres ?? null,
   };
 }

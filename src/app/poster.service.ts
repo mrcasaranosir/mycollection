@@ -14,6 +14,7 @@ export interface PosterResult {
   director?: string | null;
   year?: string | null;
   runtime?: number | null;
+  genres?: string[] | null;
 }
 
 export interface MovieMatch {
@@ -82,7 +83,7 @@ export class PosterService {
   }
 
   /** Director and runtime for a specific TMDb film. */
-  public async fetchDetails(tmdbId: number): Promise<{ director: string | null; runtime: number | null } | null> {
+  public async fetchDetails(tmdbId: number): Promise<{ director: string | null; runtime: number | null; genres?: string[] | null } | null> {
     const client = await this.supabase.getClient();
     if (!client) return null;
     try {
@@ -90,7 +91,7 @@ export class PosterService {
         body: { detailsTmdbId: tmdbId },
       });
       if (error) { console.warn('PosterService: details failed', error); return null; }
-      return data as { director: string | null; runtime: number | null };
+      return data as { director: string | null; runtime: number | null; genres?: string[] | null };
     } catch (err) {
       console.warn('PosterService: details failed', err);
       return null;

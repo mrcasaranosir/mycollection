@@ -23,6 +23,7 @@ import { SiteNavComponent } from '../site-nav/site-nav';
           <a routerLink="/diary/browse" routerLinkActive="is-active"><i class="pi pi-search"></i><span>Browse</span></a>
           <a routerLink="/diary/collections" routerLinkActive="is-active"><i class="pi pi-bookmark"></i><span>Collections</span></a>
           <a routerLink="/diary/stats" routerLinkActive="is-active"><i class="pi pi-chart-bar"></i><span>Stats</span></a>
+          <a routerLink="/diary/wrapped" routerLinkActive="is-active"><i class="pi pi-gift"></i><span>Wrapped</span></a>
         </nav>
         <div class="fd-side__foot">
           <button class="fd-btn fd-btn--primary fd-side__add" (click)="store.openNew()"><i class="pi pi-plus"></i><span>Log a film</span></button>

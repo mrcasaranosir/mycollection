@@ -46,3 +46,6 @@ grant select, insert, update, delete on public.film_diary to authenticated;
 
 -- The old diary table is no longer used by the site.
 drop table if exists public.diary_entries;
+
+-- 2026-12-18: TMDb genres for each diary entry (used by Wrapped). Applied directly to Supabase.
+alter table public.film_diary add column if not exists genres text[];

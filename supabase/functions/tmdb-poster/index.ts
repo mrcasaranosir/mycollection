@@ -23,6 +23,8 @@ interface PosterResult {
   year?: string | null;
   /** Running time in minutes. Null if TMDb has none. */
   runtime?: number | null;
+  /** TMDb genre names, main genre first. */
+  genres?: string[] | null;
 }
 
 interface MovieMatch {
@@ -138,7 +140,7 @@ Deno.serve(async (request: Request) => {
 // TMDb search
 // ─────────────────────────────────────────────────────────────────────────────
 async function searchPoster(item: PosterQuery): Promise<PosterResult> {
-  const empty: PosterResult = { id: item.id, posterPath: null, tmdbId: null, director: null, year: null, runtime: null };
+  const empty: PosterResult = { id: item.id, posterPath: null, tmdbId: null, director: null, year: null, runtime: null, genres: null };
   const title = (item.title ?? '').trim();
   if (!title) return empty;
 
@@ -162,6 +164,7 @@ async function searchPoster(item: PosterQuery): Promise<PosterResult> {
       tmdbId: best.id ?? null,
       director: details.director,
       runtime: details.runtime,
+      genres: details.genres,
       year: typeof best.release_date === 'string' && best.release_date.length >= 4 ? best.release_date.slice(0, 4) : null,
     };
   } catch {
@@ -197,13 +200,14 @@ function normalizeTitle(value: unknown, ignoreArticle: boolean): string {
   return text.replace(/[^a-z0-9]/g, '');
 }
 
-async function fetchDetails(tmdbId: number): Promise<{ director: string | null; runtime: number | null }> {
+async function fetchDetails(tmdbId: number): Promise<{ director: string | null; runtime: number | null; genres: string[] | null }> {
+  const none = { director: null, runtime: null, genres: null };
   try {
     const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}`);
     url.searchParams.set('api_key', TMDB_API_KEY);
     url.searchParams.set('append_to_response', 'credits');
     const res = await fetch(url.toString());
-    if (!res.ok) return { director: null, runtime: null };
+    if (!res.ok) return none;
     const data = await res.json();
     const names: string[] = [];
     for (const person of data.credits?.crew ?? []) {
@@ -212,9 +216,10 @@ async function fetchDetails(tmdbId: number): Promise<{ director: string | null; 
     return {
       director: names.length > 0 ? names.join(', ') : null,
       runtime: typeof data.runtime === 'number' && data.runtime > 0 ? data.runtime : null,
+      genres: Array.isArray(data.genres) ? data.genres.map((g: any) => String(g.name)).filter(Boolean) : null,
     };
   } catch {
-    return { director: null, runtime: null };
+    return none;
   }
 }
 

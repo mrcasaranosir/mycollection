@@ -122,7 +122,7 @@ export class DiaryFilmComponent {
     if (!f) return;
     this.store.openNew({
       name: f.name, year: f.year, director: f.director, rewatch: true, flags: [...f.flags],
-      foreignLanguage: f.foreignLanguage, tmdbId: f.tmdbId, posterPath: f.posterPath, runtime: f.runtime,
+      foreignLanguage: f.foreignLanguage, tmdbId: f.tmdbId, posterPath: f.posterPath, runtime: f.runtime, genres: f.genres,
     });
   }
 
